@@ -9,7 +9,7 @@ Universal Remote is free and open-source software (GPL-3.0-or-later). You instal
 - **No account**, no registration, no API keys, no personal information.
 - **No ads, no tracking, no analytics, no telemetry**, no crash reporting that leaves the phone.
 - **No cloud.** All data lives in an on-device database. There is no backend server.
-- **No internet required.** The app only talks directly to devices on your local network and refuses any internet address in code, not just in a policy.
+- **No internet required.** The app only talks directly to devices on your local network or paired over Bluetooth, and refuses any internet address in code, not just in a policy.
 - **No Google Play Services.** Works on de-Googled phones and installs from GitHub Releases or (soon) F-Droid.
 - **You own your data.** Export everything to a JSON file you choose, import it anywhere.
 
@@ -19,7 +19,7 @@ Privacy is enforced by the architecture and checked automatically on every build
 
 | Feature | Details |
 | --- | --- |
-| Supported devices | Samsung, LG, Sony, Vizio, Roku, Android TV / Google TV and Hisense VIDAA TVs over Wi-Fi (see [Supported TVs](#supported-tvs)); any device with a simple local HTTP API (your own commands); a built-in Demo TV that needs no network |
+| Supported devices | Samsung, LG, Sony, Vizio, Roku, Android TV / Google TV and Hisense VIDAA TVs over Wi-Fi (see [Supported TVs](#supported-tvs)); Fire TV and other TVs and boxes that accept a [Bluetooth remote](#bluetooth); any device with a simple local HTTP API (your own commands); a built-in Demo TV that needs no network |
 | Discovery | SSDP/UPnP and mDNS/DNS-SD on your Wi-Fi only, while the Find devices screen is open |
 | Manual setup | Add any device by IP address or local host name (`*.local`, `*.lan`, `*.home.arpa`) |
 | Custom remotes | Build button grids mixing commands from several devices |
@@ -48,7 +48,23 @@ Known limits:
 - Newer Hisense VIDAA firmware only accepts Hisense's own app, and this project does not ship keys taken from it.
 - Turning a TV on over Wi-Fi depends on the model and its "turn on with mobile" or "quick start" setting. Android TV and VIDAA can only be toggled while they are still on the network.
 
-Infrared and Bluetooth are not implemented yet; the permissions for them are deliberately not requested until they are.
+### Bluetooth
+
+The phone can also act as an ordinary Bluetooth remote. This needs no Wi-Fi and nothing installed on the TV, and works with devices that accept Bluetooth remotes or keyboards, such as Fire TV, Android TV and Google TV.
+
+1. Choose **+ Add device**, then *Fire TV (Bluetooth)* or *Any TV or box that accepts Bluetooth remotes or keyboards*, and save.
+2. Tap **Make visible for 2 minutes**. On the TV, open its Bluetooth or "Remotes & accessories" settings and add your phone.
+3. Choose the TV in the app.
+
+Known limits:
+
+- The phone needs Android 9 or newer, and a few manufacturers turn this feature off. The app tells you if so.
+- The TV decides which buttons it reacts to. TVs that only accept their own maker's Bluetooth remote will not pair.
+- Most devices cannot be turned on this way, because their Bluetooth is off in standby.
+- Android only allows this while the app is on the screen, and with one TV at a time. The first button press after opening the app takes a moment to connect.
+- It has not been tried with many real TVs yet. Reports are welcome.
+
+Infrared is not implemented yet; the permission for it is deliberately not requested until it is.
 
 ## Permissions
 
@@ -58,11 +74,14 @@ The app requests the minimum. The release build fails if the merged manifest gai
 | --- | --- | --- |
 | `android.permission.INTERNET` | Android requires it for **any** socket, including connections to a TV on your own Wi-Fi. It is used exclusively for direct local-device communication: `LocalNetworkPolicy` rejects every destination that is not a private, link-local or loopback address before a socket is opened, redirects are never followed, and host names are only resolved if they are local names. | When you press a button, run an activity, or open Find devices |
 | `android.permission.ACCESS_NETWORK_STATE` | Lets the Find devices screen tell you that you are not on Wi-Fi or Ethernet, instead of silently finding nothing. | Only when Find devices is opened |
+| `android.permission.BLUETOOTH_CONNECT` | Android 12 and newer: connect to the TV you paired and send it button presses. Android shows this as "Nearby devices". | Asked for only when you pair a Bluetooth device; used while you pair or control one |
+| `android.permission.BLUETOOTH_ADVERTISE` | Android 12 and newer: let the TV find this phone during pairing. Also part of "Nearby devices". | Only when you tap *Make visible*, for 2 minutes |
+| `android.permission.BLUETOOTH`, `android.permission.BLUETOOTH_ADMIN` | The older equivalents, which Android 9 to 11 demand from an app that acts as a Bluetooth remote. Limited to those versions with `maxSdkVersion="30"`. | Same as above |
 | `${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Not a user permission. AndroidX Core declares it for the app's own internal broadcast receivers so other apps cannot send them broadcasts. It grants nothing. | Internal |
 
-Permissions the app explicitly **does not** have, and actively strips if a library tries to add them: advertising ID (`AD_ID`, Ad Services), location, phone state, wake lock, boot receiver, foreground service. No storage permission is needed either, because backups use the Storage Access Framework.
+Permissions the app explicitly **does not** have, and actively strips if a library tries to add them: advertising ID (`AD_ID`, Ad Services), Bluetooth scanning (`BLUETOOTH_SCAN`; the TV looks for the phone, never the other way round), location, phone state, wake lock, boot receiver, foreground service. No storage permission is needed either, because backups use the Storage Access Framework.
 
-Planned, only when the matching feature ships: `BLUETOOTH_CONNECT`/`BLUETOOTH_SCAN` (Bluetooth remotes), `TRANSMIT_IR` (phones with an IR blaster), and `NEARBY_WIFI_DEVICES`/local-network access if a future Android version requires it for local discovery.
+Planned, only when the matching feature ships: `TRANSMIT_IR` (phones with an IR blaster), and `NEARBY_WIFI_DEVICES`/local-network access if a future Android version requires it for local discovery.
 
 ## Install
 
@@ -133,8 +152,8 @@ Run the privacy checks locally with `python3 scripts/verify_privacy.py`.
 | --- | --- |
 | `models/` | `Device`, `RemoteCommand`, `DeviceCapabilities` and the catalog model |
 | `core/` | `DeviceManager`, `DeviceDiscovery`, `CommandManager`, `RemoteDevice`, plus local networking, backup format and logging |
-| `protocols/` | One folder per protocol: `androidtv`, `roku`, `webos`, `samsung`, `smartcast`, `bravia`, `vidaa`, `generic` |
-| `app/` | Android app: storage, Keystore credential store, mDNS, and `ui/` with `DeviceSelection`, `RemoteControl` and `Settings` |
+| `protocols/` | One folder per protocol: `androidtv`, `roku`, `webos`, `samsung`, `smartcast`, `bravia`, `vidaa`, `bluetooth`, `generic` |
+| `app/` | Android app: storage, Keystore credential store, mDNS, Bluetooth, and `ui/` with `DeviceSelection`, `RemoteControl` and `Settings` |
 | `app/src/main/assets/catalog/catalog.json` | Bundled manufacturer, model, protocol and command definitions |
 | `scripts/` | Privacy verification and its policy file |
 | `docs/` | [Architecture](docs/ARCHITECTURE.md), [building and releasing](docs/BUILDING.md), [backup format](docs/BACKUP_FORMAT.md), [device catalog](docs/DEVICE_CATALOG.md), [release checklist](docs/RELEASE_CHECKLIST.md) |

@@ -1,5 +1,6 @@
 package io.github.rakiir.universalremote.core
 
+import io.github.rakiir.universalremote.core.bluetooth.BluetoothAddress
 import io.github.rakiir.universalremote.core.net.LocalEndpoint
 import io.github.rakiir.universalremote.core.net.LocalNetworkPolicy
 import io.github.rakiir.universalremote.core.net.NonLocalDestinationException
@@ -9,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Turns a stored device plus a command payload into a direct local-network request. */
+/** Turns a stored device plus a command payload into a direct local-network request or a Bluetooth key press. */
 class CommandManager(
     private val devices: DeviceStore,
     private val credentials: DeviceCredentials,
@@ -23,11 +24,13 @@ class CommandManager(
 
     suspend fun send(device: Device, payload: String): CommandResult = withContext(Dispatchers.IO) {
         val result = try {
-            val endpoint = device.host?.let { host ->
+            val bluetoothAddress = device.host?.takeIf(BluetoothAddress::isValid)
+            val endpoint = device.host?.takeIf { bluetoothAddress == null }?.let { host ->
                 val port = device.port ?: return@withContext CommandResult.Failure("No port configured")
                 LocalEndpoint(LocalNetworkPolicy.requireLocal(host), port, device.useTls)
             }
-            factory.create(DeviceConnection(device.protocolId, endpoint, credentials.get(device.id))) { renewed ->
+            val connection = DeviceConnection(device.protocolId, endpoint, credentials.get(device.id), bluetoothAddress)
+            factory.create(connection) { renewed ->
                 credentials.put(device.id, renewed)
             }.send(payload)
         } catch (e: NonLocalDestinationException) {

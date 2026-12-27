@@ -57,6 +57,12 @@ a 256-bit key derived from the password, with fixed associated data
 `universal-remote-credentials-v1`. A wrong password is detected by the GCM tag.
 The password is never stored.
 
+## Bluetooth devices
+
+For `bluetooth-hid` devices, `host` is the TV's Bluetooth address, or `null` if
+it was never paired. Pairing keys stay in Android and are not exported, so pair
+again after importing on another phone.
+
 ## Import behaviour
 
 Import merges: items are matched by `id` and updated in place; nothing that is

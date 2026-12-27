@@ -65,7 +65,7 @@ fun DevicesScreen(vm: AppViewModel, nav: Navigator, modifier: Modifier) {
             items(devices, key = { it.id }) { device ->
                 ListItem(
                     headlineContent = { Text(device.name) },
-                    supportingContent = { Text(device.host?.let { "$it:${device.port}" } ?: "No network needed") },
+                    supportingContent = { Text(connectionSummary(device)) },
                     trailingContent = {
                         TextButton(onClick = { vm.toggleFavorite(device) }) { Text(if (device.favorite) "★" else "☆") }
                     },
@@ -74,6 +74,12 @@ fun DevicesScreen(vm: AppViewModel, nav: Navigator, modifier: Modifier) {
             }
         }
     }
+}
+
+private fun connectionSummary(device: Device): String = when {
+    device.protocolId == Protocols.BLUETOOTH_HID -> if (device.host == null) "Bluetooth, not paired yet" else "Bluetooth"
+    device.host != null -> "${device.host}:${device.port}"
+    else -> "No network needed"
 }
 
 @Composable
@@ -109,7 +115,8 @@ fun EditDeviceScreen(vm: AppViewModel, nav: Navigator, deviceId: String?, discov
 
     val protocolId = model?.protocolIds?.split(",")?.firstOrNull()
     val protocol = protocols.firstOrNull { it.id == protocolId }
-    val needsNetwork = protocolId != null && protocolId != Protocols.DEMO
+    val bluetooth = protocolId == Protocols.BLUETOOTH_HID
+    val needsNetwork = protocolId != null && protocolId != Protocols.DEMO && !bluetooth
     // Paired TVs need only an address: pairing finds the right port and encryption.
     val pairs = protocol?.requiresCredentials == true
 
@@ -162,7 +169,11 @@ fun EditDeviceScreen(vm: AppViewModel, nav: Navigator, deviceId: String?, discov
                     protocolId = protocolId!!,
                     manufacturerId = m.manufacturerId,
                     modelId = m.id,
-                    host = host.takeIf { needsNetwork && it.isNotBlank() },
+                    host = when {
+                        needsNetwork -> host.takeIf { it.isNotBlank() }
+                        bluetooth -> existing?.host?.takeIf { sameProtocol } // set by pairing
+                        else -> null
+                    },
                     port = savedPort,
                     useTls = if (pairs) sameProtocol && existing?.useTls == true else needsNetwork && useTls,
                     favorite = existing?.favorite ?: false,
@@ -174,11 +185,11 @@ fun EditDeviceScreen(vm: AppViewModel, nav: Navigator, deviceId: String?, discov
                 vm.saveDevice(device, credential.takeIf { it.isNotEmpty() }) { id, needsPairing ->
                     nav.back()
                     if (deviceId == null) nav.go(Screen.DeviceRemote(id))
-                    if (needsPairing) nav.go(Screen.PairDevice(id))
+                    if (needsPairing) nav.go(pairingScreen(id, device.protocolId))
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (pairs && deviceId == null) "Save and pair" else "Save") }
+        ) { Text(if ((pairs || bluetooth) && deviceId == null) "Save and pair" else "Save") }
     }
 
     if (pickModel) {

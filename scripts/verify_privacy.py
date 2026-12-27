@@ -130,6 +130,9 @@ def check_permissions(explicit: str | None) -> Check:
                 continue
             name = el.get(f"{ANDROID_NS}name")
             declared.append(name)
+            limit = POLICY["legacy_permissions_max_sdk"].get(name)
+            if limit is not None and int(el.get(f"{ANDROID_NS}maxSdkVersion") or 10_000) > limit:
+                check.problems.append(f"`{name}` must be limited with android:maxSdkVersion=\"{limit}\"")
             if name not in allowed and not name.endswith(suffixes):
                 check.problems.append(f"Permission `{name}` is not on the allow-list in scripts/privacy_policy.json")
     for el in root.iter("meta-data"):

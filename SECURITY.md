@@ -38,6 +38,8 @@ Especially interesting:
 - Network access is limited in code to loopback, private, link-local and
   unique-local addresses; host names are only resolved if they are local names
   and every resolved address must be local; HTTP redirects are not followed.
+- As a Bluetooth remote the app only sends key presses, to the one paired TV the user
+  chose. It is active only while the app is on the screen, and never scans.
 - Only system certificate authorities are trusted, with one exception: TVs use
   self-signed certificates, so the app remembers a TV's public key when you
   pair it and refuses any other key for that TV afterwards. The first

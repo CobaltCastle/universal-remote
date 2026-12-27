@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rakiir.universalremote.models.DiscoveredDevice
+import io.github.rakiir.universalremote.protocols.Protocols
 
 enum class Tab(val title: String, val symbol: String) {
     DEVICES("Devices", "📺"), REMOTES("Remotes", "🎛"), ACTIVITIES("Activities", "▶"), SETTINGS("Settings", "⚙")
@@ -29,10 +30,15 @@ sealed interface Screen {
     data class DeviceRemote(val deviceId: String) : Screen
     data class EditDevice(val deviceId: String? = null, val discovered: DiscoveredDevice? = null) : Screen
     data class PairDevice(val deviceId: String) : Screen
+    data class PairBluetooth(val deviceId: String) : Screen
     data object Discover : Screen
     data class EditRemote(val layoutId: String) : Screen
     data class EditActivity(val activityId: String) : Screen
 }
+
+/** Where to pair a device that speaks [protocolId]. */
+fun pairingScreen(deviceId: String, protocolId: String): Screen =
+    if (protocolId == Protocols.BLUETOOTH_HID) Screen.PairBluetooth(deviceId) else Screen.PairDevice(deviceId)
 
 /** Minimal back stack; the app has few screens, so no navigation library is needed. */
 class Navigator {
@@ -91,6 +97,7 @@ fun UniversalRemoteRoot(vm: AppViewModel) {
             is Screen.DeviceRemote -> DeviceRemoteScreen(vm, nav, screen.deviceId, modifier)
             is Screen.EditDevice -> EditDeviceScreen(vm, nav, screen.deviceId, screen.discovered, modifier)
             is Screen.PairDevice -> PairDeviceScreen(vm, nav, screen.deviceId, modifier)
+            is Screen.PairBluetooth -> PairBluetoothScreen(vm, nav, screen.deviceId, modifier)
             is Screen.Discover -> DiscoverScreen(vm, nav, modifier)
             is Screen.EditRemote -> RemoteLayoutScreen(vm, nav, screen.layoutId, modifier)
             is Screen.EditActivity -> ActivityScreen(vm, nav, screen.activityId, modifier)
@@ -102,7 +109,7 @@ private fun titleOf(screen: Screen) = when (screen) {
     is Screen.Home -> screen.tab.title
     is Screen.DeviceRemote -> "Remote"
     is Screen.EditDevice -> if (screen.deviceId == null) "Add device" else "Edit device"
-    is Screen.PairDevice -> "Pair"
+    is Screen.PairDevice, is Screen.PairBluetooth -> "Pair"
     Screen.Discover -> "Find devices"
     is Screen.EditRemote -> "Custom remote"
     is Screen.EditActivity -> "Activity"

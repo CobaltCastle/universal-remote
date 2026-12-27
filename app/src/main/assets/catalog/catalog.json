@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 2,
+  "catalogVersion": 3,
   "protocols": [
     {
       "id": "roku-ecp",
@@ -117,6 +117,14 @@
       "requiresCredentials": true,
       "allowsCustomCommands": true,
       "description": "The local control service of Hisense TVs with VIDAA. The TV shows a code once. No VIDAA account is involved."
+    },
+    {
+      "id": "bluetooth-hid",
+      "name": "Bluetooth remote",
+      "transport": "BLUETOOTH",
+      "requiresCredentials": false,
+      "allowsCustomCommands": true,
+      "description": "This phone acts as a Bluetooth remote, like the one that came with the TV. You pair it once from the TV's Bluetooth settings. No Wi-Fi, account or cloud service is involved."
     },
     {
       "id": "generic-http",
@@ -363,9 +371,49 @@
       ]
     },
     {
+      "id": "amazon",
+      "name": "Amazon",
+      "models": [
+        {
+          "id": "fire-tv-bluetooth",
+          "name": "Fire TV (Bluetooth)",
+          "categoryId": "streaming",
+          "protocolIds": [
+            "bluetooth-hid"
+          ],
+          "commandSetId": "bluetooth-remote",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels"
+          ],
+          "notes": "On the Fire TV, open Settings > Controllers & Bluetooth Devices > Other Bluetooth Devices to add this phone. Most devices cannot be turned on this way, because their Bluetooth is off in standby."
+        }
+      ]
+    },
+    {
       "id": "generic",
       "name": "Generic / other",
       "models": [
+        {
+          "id": "bluetooth-remote",
+          "name": "Any TV or box that accepts Bluetooth remotes or keyboards",
+          "categoryId": "tv",
+          "protocolIds": [
+            "bluetooth-hid"
+          ],
+          "commandSetId": "bluetooth-remote",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels"
+          ],
+          "notes": "The TV decides which buttons it reacts to. Most devices cannot be turned on this way, because their Bluetooth is off in standby."
+        },
         {
           "id": "custom-http",
           "name": "Custom local HTTP device",
@@ -1970,6 +2018,210 @@
           "id": "num-0",
           "label": "0",
           "payload": "KEY_0",
+          "group": "number"
+        }
+      ]
+    },
+    {
+      "id": "bluetooth-remote",
+      "protocolId": "bluetooth-hid",
+      "commands": [
+        {
+          "id": "power",
+          "label": "Power",
+          "payload": "POWER",
+          "group": "power"
+        },
+        {
+          "id": "home",
+          "label": "Home",
+          "payload": "HOME",
+          "group": "navigation"
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "payload": "BACK",
+          "group": "navigation"
+        },
+        {
+          "id": "menu",
+          "label": "Menu",
+          "payload": "MENU",
+          "group": "navigation"
+        },
+        {
+          "id": "up",
+          "label": "Up",
+          "payload": "UP",
+          "group": "navigation"
+        },
+        {
+          "id": "down",
+          "label": "Down",
+          "payload": "DOWN",
+          "group": "navigation"
+        },
+        {
+          "id": "left",
+          "label": "Left",
+          "payload": "LEFT",
+          "group": "navigation"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "payload": "RIGHT",
+          "group": "navigation"
+        },
+        {
+          "id": "select",
+          "label": "OK",
+          "payload": "ENTER",
+          "group": "navigation"
+        },
+        {
+          "id": "info",
+          "label": "Info",
+          "payload": "INFO",
+          "group": "navigation"
+        },
+        {
+          "id": "guide",
+          "label": "Guide",
+          "payload": "GUIDE",
+          "group": "navigation"
+        },
+        {
+          "id": "search",
+          "label": "Search",
+          "payload": "SEARCH",
+          "group": "navigation"
+        },
+        {
+          "id": "vol-down",
+          "label": "Volume −",
+          "payload": "VOLUME_DOWN",
+          "group": "volume"
+        },
+        {
+          "id": "vol-up",
+          "label": "Volume +",
+          "payload": "VOLUME_UP",
+          "group": "volume"
+        },
+        {
+          "id": "mute",
+          "label": "Mute",
+          "payload": "MUTE",
+          "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "CHANNEL_UP",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "CHANNEL_DOWN",
+          "group": "channel"
+        },
+        {
+          "id": "rev",
+          "label": "Rewind",
+          "payload": "REWIND",
+          "group": "playback"
+        },
+        {
+          "id": "play-pause",
+          "label": "Play/Pause",
+          "payload": "PLAY_PAUSE",
+          "group": "playback"
+        },
+        {
+          "id": "stop",
+          "label": "Stop",
+          "payload": "STOP",
+          "group": "playback"
+        },
+        {
+          "id": "fwd",
+          "label": "Fast forward",
+          "payload": "FAST_FORWARD",
+          "group": "playback"
+        },
+        {
+          "id": "previous",
+          "label": "Previous",
+          "payload": "PREVIOUS",
+          "group": "playback"
+        },
+        {
+          "id": "next",
+          "label": "Next",
+          "payload": "NEXT",
+          "group": "playback"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "1",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "2",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "3",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "4",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "5",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "6",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "7",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "8",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "9",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "0",
           "group": "number"
         }
       ]

@@ -90,7 +90,7 @@ fun SettingsScreen(vm: AppViewModel, modifier: Modifier) {
         Text("Privacy", style = MaterialTheme.typography.titleMedium)
         Text(
             "No account, no ads, no analytics, no tracking and no cloud. The app only talks directly to devices on " +
-                "your local network, and refuses any internet address. Diagnostics stay on this phone unless you save them.",
+                "your local network or paired over Bluetooth, and refuses any internet address. Diagnostics stay on this phone unless you save them.",
             style = MaterialTheme.typography.bodySmall,
         )
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { diagnosticsLauncher.launch("universal-remote-diagnostics-$stamp.txt") }) {

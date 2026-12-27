@@ -8,6 +8,7 @@ data class Device(
     val protocolId: String,
     val manufacturerId: String? = null,
     val modelId: String? = null,
+    /** IP address or local name, or the Bluetooth address once a Bluetooth device is paired. */
     val host: String? = null,
     val port: Int? = null,
     val useTls: Boolean = false,

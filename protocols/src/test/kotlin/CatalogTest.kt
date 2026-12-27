@@ -34,9 +34,9 @@ class CatalogTest {
         val closedPort = ServerSocket(0).use { it.localPort }
         val endpoint = LocalEndpoint(InetAddress.getLoopbackAddress(), closedPort)
         val credential = TvCredential(ClientIdentity.generate().encode(), macAddresses = listOf("02:00:00:00:00:01")).encode()
-        val registry = ProtocolRegistry(waker = { _, _ -> })
+        val registry = ProtocolRegistry(waker = { _, _ -> }, bluetooth = { _, _, _ -> })
         catalog().commandSets.forEach { set ->
-            val device = registry.create(DeviceConnection(set.protocolId, endpoint, credential)) {}
+            val device = registry.create(DeviceConnection(set.protocolId, endpoint, credential, "AA:BB:CC:DD:EE:FF")) {}
             set.commands.forEach { command ->
                 val result = device.send(command.payload)
                 val expected = result == CommandResult.Success || result == CommandResult.Failure("Could not reach the device")

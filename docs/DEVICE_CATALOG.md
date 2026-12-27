@@ -10,7 +10,7 @@ a higher `catalogVersion`). It is never downloaded.
 ```jsonc
 {
   "schemaVersion": 1,          // structure version understood by CatalogParser
-  "catalogVersion": 2,         // bump on every content change so installed apps reload it
+  "catalogVersion": 3,         // bump on every content change so installed apps reload it
   "protocols": [ { "id", "name", "transport", "defaultPort", "discovery": [{"method": "SSDP|MDNS", "value", "manufacturer"?}],
                    "requiresCredentials", "allowsCustomCommands", "description" } ],
   "categories": [ { "id", "name" } ],
@@ -55,6 +55,7 @@ protocols listed in `Protocols.IMPLEMENTED`.
 | `vizio-smartcast` (HTTPS 7345/9000, mDNS `_viziocast._tcp`) | Vizio SmartCast TVs from 2016 on |
 | `android-tv` (TLS 6466, pairing 6467, mDNS `_androidtvremote2._tcp`) | Android TV and Google TV: Chromecast with Google TV, Sony, TCL, Hisense, Philips and others |
 | `hisense-vidaa` (MQTT 36669, mDNS/SSDP) | Hisense VIDAA TVs that accept local apps, mostly before 2022 |
+| `bluetooth-hid` (this phone as a Bluetooth HID remote) | Fire TV, and TVs and boxes that accept Bluetooth remotes or keyboards |
 | `generic-http` (user-defined `METHOD /path` commands, mDNS `_http._tcp`) | Any device with a simple local HTTP API |
 | `demo` (no I/O) | Demo TV |
 
@@ -68,6 +69,7 @@ Payload formats:
 | `vizio-smartcast` | `CODESET,CODE`; `input:NAME` |
 | `android-tv` | An Android key name such as `KEYCODE_HOME`, or its number |
 | `hisense-vidaa` | A key such as `KEY_HOME`; `source:NAME` |
+| `bluetooth-hid` | A key such as `VOLUME_UP` (see `HidKey`), or a USB HID usage as `consumer:0xE9` or `key:0x28` |
 
 ## User customisation
 

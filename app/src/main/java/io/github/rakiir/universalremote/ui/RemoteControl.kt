@@ -36,7 +36,7 @@ fun DeviceRemoteScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modif
     val haptics = LocalHapticFeedback.current
     val d = device ?: return
     val protocols by vm.protocols.collectAsStateWithLifecycle()
-    val pairable = protocols.any { it.id == d.protocolId && it.requiresCredentials }
+    val pairable = d.protocolId == Protocols.BLUETOOTH_HID || protocols.any { it.id == d.protocolId && it.requiresCredentials }
     val commands by remember(d.id, d.modelId) { vm.commandsFor(d) }.collectAsStateWithLifecycle(emptyList())
     var addCommand by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -46,7 +46,7 @@ fun DeviceRemoteScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modif
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { nav.go(Screen.EditDevice(d.id)) }) { Text("Edit") }
             TextButton(onClick = { addCommand = true }) { Text("+ Command") }
-            if (pairable) TextButton(onClick = { nav.go(Screen.PairDevice(d.id)) }) { Text("Pair") }
+            if (pairable) TextButton(onClick = { nav.go(pairingScreen(d.id, d.protocolId)) }) { Text("Pair") }
             TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
         }
         if (commands.isEmpty()) {
@@ -97,6 +97,7 @@ private fun CustomCommandDialog(protocolId: String, onSave: (String, String) -> 
         Protocols.VIZIO_SMARTCAST -> "Vizio key as codeset,code, e.g. 5,1"
         Protocols.ANDROID_TV -> "Android key name, e.g. KEYCODE_SEARCH"
         Protocols.HISENSE_VIDAA -> "Hisense key name, e.g. KEY_SUBTITLE"
+        Protocols.BLUETOOTH_HID -> "Key name or HID code, e.g. SEARCH or consumer:0xE9"
         else -> "Command"
     }
     androidx.compose.material3.AlertDialog(
