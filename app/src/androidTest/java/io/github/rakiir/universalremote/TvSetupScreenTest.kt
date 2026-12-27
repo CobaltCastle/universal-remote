@@ -74,6 +74,7 @@ class TvSetupScreenTest {
         type("sam")
         screenshot("manufacturers")
         tap("Samsung")
+        find("Which Samsung TV is it?")
         type("UN55KU6300")
         screenshot("models")
         tap("I don't know the model")
@@ -91,6 +92,7 @@ class TvSetupScreenTest {
         tap("Roku")
         tap("I don't know the model")
         tap("Enter address")
+        find("Address of the TV")
         type(address)
         tap("Check")
         find("Connect")
@@ -141,12 +143,12 @@ class TvSetupScreenTest {
         }
     }
 
-    private fun type(text: String) {
-        waitUntil("a text field") {
-            val value = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-            nodes().firstOrNull { it.isEditable }?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value) == true
-        }
-        waitUntil("\"$text\" in the text field") { nodes().any { it.isEditable && it.text?.toString() == text } }
+    /** Repeated until the text is there, because the field of the previous screen may still be in place. */
+    private fun type(text: String) = waitUntil("\"$text\" in a text field") {
+        val field = nodes().firstOrNull { it.isEditable }
+        val value = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+        if (field?.text?.toString() != text) field?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)
+        field?.text?.toString() == text
     }
 
     private fun back() = app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
