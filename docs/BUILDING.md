@@ -6,7 +6,7 @@
 - Android SDK with platform 36 (`ANDROID_HOME` or `local.properties` with `sdk.dir=`).
 - Nothing else: the Gradle wrapper downloads Gradle 8.14.3 and verifies its SHA-256.
 
-`./gradlew :core:test :protocols:test` works without the Android SDK.
+`./gradlew :models:test :core:test :protocols:test` works without the Android SDK.
 
 ## Builds
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | `./gradlew :app:assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` (application id `io.github.rakiir.universalremote.debug`, installs next to the release) |
 | `./gradlew :app:assembleRelease` | `app/build/outputs/apk/release/app-release-unsigned.apk` (minified with R8) |
-| `./gradlew :core:test :protocols:test :app:testDebugUnitTest` | Unit tests |
+| `./gradlew :models:test :core:test :protocols:test :app:testDebugUnitTest` | Unit tests |
 | `./gradlew :app:connectedDebugAndroidTest` | Instrumented tests on a connected device or emulator |
 | `./gradlew :app:lintRelease` | Android lint |
 | `python3 scripts/verify_privacy.py` | Privacy checks (run `./gradlew :app:processReleaseMainManifest` first to check the merged manifest) |

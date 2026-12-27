@@ -1,15 +1,18 @@
 package io.github.rakiir.universalremote.protocols.bravia
 
 import io.github.rakiir.universalremote.core.CommandResult
+import io.github.rakiir.universalremote.core.ConnectionResult
 import io.github.rakiir.universalremote.core.RemoteDevice
 import io.github.rakiir.universalremote.core.net.HttpResult
 import io.github.rakiir.universalremote.core.net.LocalEndpoint
 import io.github.rakiir.universalremote.core.net.LocalHttpClient
+import io.github.rakiir.universalremote.models.DeviceCapabilities
 import io.github.rakiir.universalremote.protocols.common.NotPairedException
 import io.github.rakiir.universalremote.protocols.common.POWER_OFF
 import io.github.rakiir.universalremote.protocols.common.POWER_ON
 import io.github.rakiir.universalremote.protocols.common.TvCredential
 import io.github.rakiir.universalremote.protocols.common.TvRefusedException
+import io.github.rakiir.universalremote.protocols.common.connecting
 import io.github.rakiir.universalremote.protocols.common.div
 import io.github.rakiir.universalremote.protocols.common.items
 import io.github.rakiir.universalremote.protocols.common.parseObject
@@ -35,7 +38,7 @@ class BraviaDevice(
 ) : RemoteDevice {
 
     override suspend fun send(payload: String): CommandResult = safely {
-        val key = credential.secret ?: throw NotPairedException()
+        val key = key()
         when (payload) {
             POWER_ON, POWER_OFF -> setPower(key, payload == POWER_ON)
             else -> {
@@ -45,6 +48,18 @@ class BraviaDevice(
         }
         CommandResult.Success
     }
+
+    /** Needs the key, so it also shows whether the TV still accepts it. */
+    override suspend fun connect(): ConnectionResult = connecting { call(http, endpoint, key(), "system", "getSystemInformation") }
+
+    /** The TV lists the buttons it knows. Older ones do not answer; then all are offered. */
+    override suspend fun getCapabilities(): DeviceCapabilities {
+        val codes = runCatching { results(http, endpoint, key(), "system", "getRemoteControllerInfo") }.getOrDefault(emptyList())
+            .flatMap { it.items }.mapNotNull { (it / "value").text }.filter(IRCC::matches).toSet()
+        return if (codes.isEmpty()) DeviceCapabilities.UNKNOWN else DeviceCapabilities(emptySet(), codes + POWER_ON + POWER_OFF)
+    }
+
+    private fun key() = credential.secret ?: throw NotPairedException()
 
     private suspend fun setPower(key: String, on: Boolean) {
         call(http, endpoint, key, "system", "setPowerStatus", buildJsonObject { put("status", on) })
@@ -90,7 +105,16 @@ class BraviaDevice(
             service: String,
             method: String,
             params: JsonObject? = null,
-        ): JsonElement? {
+        ): JsonElement? = results(http, endpoint, key, service, method, params).firstOrNull()
+
+        private suspend fun results(
+            http: LocalHttpClient,
+            endpoint: LocalEndpoint,
+            key: String,
+            service: String,
+            method: String,
+            params: JsonObject? = null,
+        ): List<JsonElement> {
             require(key.isNotEmpty() && key.all { it in ' '..'~' }) { "The pre-shared key may only contain letters, digits and symbols" }
             val body = buildJsonObject {
                 put("method", method)
@@ -109,7 +133,7 @@ class BraviaDevice(
                 code == 401 || code == 403 -> throw NotPairedException(WRONG_KEY)
                 error.isNotEmpty() -> throw TvRefusedException("The TV refused the command: ${error.getOrNull(1).text ?: code}")
                 !result.isSuccess || reply == null -> throw TvRefusedException("The TV answered HTTP ${result.status}")
-                else -> (reply / "result").items.firstOrNull()
+                else -> (reply / "result").items
             }
         }
     }

@@ -1,9 +1,11 @@
 package io.github.rakiir.universalremote.protocols
 
 import io.github.rakiir.universalremote.core.CommandResult
+import io.github.rakiir.universalremote.core.ConnectionResult
 import io.github.rakiir.universalremote.core.DeviceConnection
 import io.github.rakiir.universalremote.core.RemoteDevice
 import io.github.rakiir.universalremote.core.RemoteDeviceFactory
+import io.github.rakiir.universalremote.core.ir.IrBlaster
 import io.github.rakiir.universalremote.core.net.LocalEndpoint
 import io.github.rakiir.universalremote.core.net.LocalHttpClient
 import io.github.rakiir.universalremote.core.net.WakeOnLan
@@ -18,6 +20,7 @@ import io.github.rakiir.universalremote.protocols.common.PairingMethod
 import io.github.rakiir.universalremote.protocols.common.TvCredential
 import io.github.rakiir.universalremote.protocols.generic.DemoDevice
 import io.github.rakiir.universalremote.protocols.generic.GenericHttpDevice
+import io.github.rakiir.universalremote.protocols.infrared.IrDevice
 import io.github.rakiir.universalremote.protocols.roku.RokuDevice
 import io.github.rakiir.universalremote.protocols.samsung.SamsungDevice
 import io.github.rakiir.universalremote.protocols.smartcast.SmartCastDevice
@@ -37,11 +40,12 @@ object Protocols {
     const val ANDROID_TV = "android-tv"
     const val HISENSE_VIDAA = "hisense-vidaa"
     const val BLUETOOTH_HID = "bluetooth-hid"
+    const val INFRARED = "infrared"
 
     /** Protocol ids that have an implementation in this build. The catalog may only reference these. */
     val IMPLEMENTED = setOf(
         ROKU_ECP, GENERIC_HTTP, DEMO, SAMSUNG_TIZEN, LG_WEBOS, SONY_BRAVIA, VIZIO_SMARTCAST, ANDROID_TV, HISENSE_VIDAA,
-        BLUETOOTH_HID,
+        BLUETOOTH_HID, INFRARED,
     )
 
     /** How to pair over the network, or null for protocols that need no such pairing. Paired protocols store a [TvCredential]. */
@@ -58,14 +62,20 @@ class ProtocolRegistry(
     private val demo: DemoDevice = DemoDevice(),
     private val waker: Waker = WakeOnLan,
     private val bluetooth: BluetoothLink = BluetoothLink.UNAVAILABLE,
+    infrared: IrBlaster = IrBlaster.UNAVAILABLE,
 ) : RemoteDeviceFactory {
+    private val infrared = IrDevice(infrared)
+
     /** Devices that hold a connection for a few seconds, so repeated presses are fast. */
     private val connected = mutableMapOf<Pair<String, LocalEndpoint>, Pair<DeviceConnection, ConnectedDevice>>()
 
     override fun create(connection: DeviceConnection, onNewCredential: suspend (String) -> Unit): RemoteDevice = try {
         deviceFor(connection, onNewCredential)
     } catch (e: NotPairedException) {
-        RemoteDevice { CommandResult.Failure(e.message.orEmpty()) }
+        object : RemoteDevice {
+            override suspend fun send(payload: String) = CommandResult.Failure(e.message.orEmpty())
+            override suspend fun connect() = ConnectionResult.NeedsPairing(e.message.orEmpty())
+        }
     }
 
     private fun deviceFor(
@@ -86,6 +96,7 @@ class ProtocolRegistry(
         Protocols.ANDROID_TV -> connected(connection) { endpoint, credential -> AndroidTvDevice(endpoint, credential) }
         Protocols.HISENSE_VIDAA -> connected(connection) { endpoint, credential -> VidaaDevice(endpoint, credential) }
         Protocols.BLUETOOTH_HID -> BluetoothRemoteDevice(connection.bluetoothAddress, bluetooth)
+        Protocols.INFRARED -> infrared
         else -> throw UnsupportedProtocolException(connection.protocolId)
     }
 

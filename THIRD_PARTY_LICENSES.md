@@ -55,10 +55,41 @@ used and are blocked by the privacy checks.
 | Vizio SmartCast paths and key codes | pyvizio (GPL-3.0-only) and vizaio (MIT) | Interoperability identifiers (facts); no code copied |
 | Android TV remote and pairing messages, Android key codes | Android Open Source Project (Apache-2.0) and public protocol descriptions | Interoperability identifiers (facts); no code copied |
 | Hisense VIDAA topics and key names | Public Home Assistant community descriptions | Interoperability identifiers (facts); no code, certificates or keys copied |
+| Infrared codes for Samsung, LG, Vizio, Sony, Philips (RC-6), Sharp and, as an unverified guess, Toshiba | [infrared-protocols](https://github.com/home-assistant-libs/infrared-protocols), Home Assistant Team | MIT, text below; the encoders are written for this project |
+| Infrared codes for TCL (Android TV) and Panasonic | Tasmota's documentation of remote codes | Interoperability identifiers (facts); no text copied |
+| Infrared codes for Roku TVs | Codes a TCL Roku TV owner (DDRBoxman) read from their remote and published | Interoperability identifiers (facts); no text copied |
+| Infrared codes for Hisense | Hisense's public RS-232 and IR protocol document for commercial displays | Interoperability identifiers (facts); no text copied |
+| Philips RC-5 codes | The published standard television command table | Interoperability identifiers (facts) |
 | Device categories, manufacturer and model names | Written for this project | Personal Use, Non-Commercial License; trademarks belong to their owners and are used only to identify compatible devices |
 | `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1 | CC BY 4.0 |
 | `LICENSE` | Written by the project owner | This project's own license |
 
-No proprietary device databases, IR code sets or copyrighted remote
-definitions are included. IR codes will only be added from sources whose
-license permits redistribution, with attribution recorded here.
+No proprietary device databases, commercial IR code sets or copyrighted remote
+definitions are included. IR codes are only added from sources whose license
+permits redistribution or as individual published facts, with the source recorded here.
+
+### infrared-protocols
+
+```
+MIT License
+
+Copyright (c) 2026 Home Assistant Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

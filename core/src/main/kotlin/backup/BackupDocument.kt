@@ -26,18 +26,44 @@ data class DeviceBackup(
     val id: String,
     val name: String,
     val categoryId: String,
-    val protocolId: String,
     val manufacturerId: String? = null,
     val modelId: String? = null,
-    val host: String? = null,
-    val port: Int? = null,
-    val useTls: Boolean = false,
+    val familyId: String? = null,
+    val modelNumber: String? = null,
     val favorite: Boolean = false,
+    val connections: List<ConnectionBackup> = emptyList(),
+    val preferredConnectionId: String? = null,
+    /** What the device is recognised by when it is found on the network again. */
+    val identifiers: List<IdentifierBackup> = emptyList(),
     val commands: List<CommandBackup> = emptyList(),
 )
 
 @Serializable
-data class CommandBackup(val id: String, val label: String, val payload: String)
+data class ConnectionBackup(
+    val id: String,
+    val protocolId: String,
+    val host: String? = null,
+    val port: Int? = null,
+    val useTls: Boolean = false,
+    val commandSetId: String? = null,
+    val irProfileId: String? = null,
+    val confirmedAtEpochMillis: Long? = null,
+    val descriptionLocation: String? = null,
+    val discoveredName: String? = null,
+    val discoveredModel: String? = null,
+)
+
+@Serializable
+data class IdentifierBackup(val kind: String, val value: String)
+
+@Serializable
+data class CommandBackup(
+    val id: String,
+    val label: String,
+    val payload: String,
+    /** The protocol [payload] is written for. */
+    val protocolId: String? = null,
+)
 
 @Serializable
 data class RemoteLayoutBackup(
@@ -76,7 +102,7 @@ data class ActivityStepBackup(
     val delayMillis: Long = 0,
 )
 
-/** Device id to secret, encrypted with a key derived from the user's backup password. */
+/** Connection id to secret, encrypted with a key derived from the user's backup password. */
 @Serializable
 data class CredentialBundle(val credentials: Map<String, String>)
 

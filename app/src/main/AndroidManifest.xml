@@ -21,6 +21,10 @@
     <!-- The app also installs on devices without Bluetooth. -->
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
+    <!-- Send infrared signals, on phones that have a transmitter. Granted without a question. -->
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+    <uses-feature android:name="android.hardware.consumerir" android:required="false" />
+
     <!-- Defensive removals: no library may add these, even by accident. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />

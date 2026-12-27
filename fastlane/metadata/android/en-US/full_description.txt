@@ -1,4 +1,4 @@
-Universal Remote controls the devices in your home directly over your own Wi-Fi or Bluetooth.
+Universal Remote controls the devices in your home directly over your own Wi-Fi, Bluetooth or infrared.
 
 <b>Private by design</b>
 <ul>
@@ -13,6 +13,8 @@ Universal Remote controls the devices in your home directly over your own Wi-Fi 
 <ul>
 <li>Samsung, LG, Sony, Vizio, Roku, Hisense, Android TV and Google TV over Wi-Fi</li>
 <li>Fire TV and other devices that accept a Bluetooth remote, without Wi-Fi</li>
+<li>Guided setup: pick your TV's maker and model, find it on your Wi-Fi, and test it</li>
+<li>Infrared for many brands, on phones with an infrared transmitter</li>
 <li>Any device with a simple local HTTP API, with your own commands</li>
 <li>Find devices on your network with SSDP and mDNS</li>
 <li>Custom remotes that combine buttons from several devices</li>

@@ -1,6 +1,7 @@
 package io.github.rakiir.universalremote
 
 import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.rakiir.universalremote.backup.BackupManager
@@ -11,9 +12,13 @@ import io.github.rakiir.universalremote.data.AppDatabase
 import io.github.rakiir.universalremote.data.AppPreferences
 import io.github.rakiir.universalremote.data.CatalogRepository
 import io.github.rakiir.universalremote.data.DeviceCommandEntity
-import io.github.rakiir.universalremote.data.DeviceEntity
 import io.github.rakiir.universalremote.data.RemoteButtonEntity
 import io.github.rakiir.universalremote.data.RemoteLayoutEntity
+import io.github.rakiir.universalremote.data.RoomDeviceStore
+import io.github.rakiir.universalremote.models.Device
+import io.github.rakiir.universalremote.models.DeviceIdentifier
+import io.github.rakiir.universalremote.models.IdentifierKind
+import io.github.rakiir.universalremote.models.SavedConnection
 import io.github.rakiir.universalremote.security.CredentialStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -49,12 +54,18 @@ class OfflinePersistenceTest {
         context.deleteDatabase(dbName)
     }
 
-    private val tv = DeviceEntity("tv", "TV", "tv", "roku-ecp", "roku", "roku-tv", "192.168.1.20", 8060)
-    private val amp = DeviceEntity("amp", "Amp", "audio", "generic-http", "generic", "custom-http", "192.168.1.30", 80)
+    private val tv = Device("tv", "TV", "tv", "roku", "roku-tv", createdAtEpochMillis = 1)
+        .with(SavedConnection("tv-net", "roku-ecp", "192.168.1.20", 8060))
+        .with(SavedConnection("tv-ir", "infrared", commandSetId = "ir-roku-tv", irProfileId = "roku-tv"))
+        .copy(identifiers = setOf(DeviceIdentifier.of(IdentifierKind.SERIAL_NUMBER, "X001")!!))
+    private val amp = Device("amp", "Amp", "audio", "generic", "custom-http", createdAtEpochMillis = 2)
+        .with(SavedConnection("amp", "generic-http", "192.168.1.30", 80))
+    private val store get() = RoomDeviceStore(db.devices())
 
     private suspend fun seedUserData() {
-        db.devices().upsertAll(listOf(tv, amp))
-        db.devices().upsertCommand(DeviceCommandEntity("c1", "amp", "Power", "POST /power"))
+        store.save(tv)
+        store.save(amp)
+        db.devices().upsertCommand(DeviceCommandEntity("c1", "amp", "Power", "POST /power", "generic-http"))
         db.remotes().upsertLayout(RemoteLayoutEntity("r1", "Movie night", deviceId = "tv"))
         db.remotes().upsertButtons(listOf(
             RemoteButtonEntity("b1", "r1", 0, "Home", "tv", "Home"),
@@ -72,17 +83,18 @@ class OfflinePersistenceTest {
         db.close()
         db = open() // simulates the app process being restarted
         assertEquals(2, db.devices().all().size)
+        assertEquals(tv, store.get("tv"))
         assertEquals(2, db.remotes().allButtons().size)
         assertEquals(2, db.activities().steps("a1").size)
     }
 
     @Test fun deletingADeviceKeepsUnrelatedConfiguration() = runTest {
         seedUserData()
-        CredentialStore(db.credentials()).put("tv", "secret-token")
+        CredentialStore(db.credentials()).put("tv-net", "secret-token")
         db.devices().delete("tv")
 
         assertNull(db.devices().get("tv"))
-        assertNull(db.credentials().get("tv"))
+        assertNull(db.credentials().get("tv-net"))
         // The other device and its own commands are untouched.
         assertNotNull(db.devices().get("amp"))
         assertEquals(1, db.devices().allCommands().size)
@@ -95,10 +107,50 @@ class OfflinePersistenceTest {
 
     @Test fun upsertDoesNotCascade() = runTest {
         seedUserData()
-        db.devices().upsert(amp.copy(name = "Receiver"))
-        assertEquals("Receiver", db.devices().get("amp")!!.name)
+        store.save(amp.copy(name = "Receiver"))
+        assertEquals("Receiver", store.get("amp")!!.name)
         assertEquals(1, db.devices().allCommands().size)
         assertEquals("amp", db.activities().steps("a1").first().deviceId)
+    }
+
+    @Test fun removingAConnectionKeepsTheDevice() = runTest {
+        seedUserData()
+        val credentials = CredentialStore(db.credentials())
+        credentials.put("tv-net", "secret-token")
+        store.save(tv.copy(connections = tv.connections.filter { it.id == "tv-ir" }, preferredConnectionId = "tv-ir"))
+        assertEquals(listOf("tv-ir"), store.get("tv")!!.connections.map { it.id })
+        assertNull(credentials.get("tv-net"))
+        assertEquals("tv", db.remotes().allLayouts().single().deviceId)
+    }
+
+    /** An app update moves the settings of version 1 into connections. Nothing may be lost, not even a saved password. */
+    @Test fun databaseVersion1IsMigrated() = runTest {
+        // Encrypted the way version 1 did, with the device's id.
+        store.save(amp)
+        CredentialStore(db.credentials()).put("amp", "Bearer abc123")
+        val secret = db.credentials().get("amp")!!
+        db.close()
+        context.deleteDatabase(dbName)
+
+        MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java).createDatabase(dbName, 1).use { old ->
+            old.execSQL("INSERT INTO devices (id, name, categoryId, protocolId, manufacturerId, modelId, host, port, useTls, favorite, createdAtEpochMillis) " +
+                "VALUES ('amp', 'Amp', 'audio', 'generic-http', 'generic', 'custom-http', '192.168.1.30', 80, 1, 1, 2)")
+            old.execSQL("INSERT INTO device_commands (id, deviceId, label, payload) VALUES ('c1', 'amp', 'Power', 'POST /power')")
+            old.execSQL("INSERT INTO remote_layouts (id, name, deviceId, columns, favorite) VALUES ('r1', 'Movie night', 'amp', 3, 0)")
+            old.execSQL("INSERT INTO credentials (deviceId, iv, ciphertext) VALUES ('amp', ?, ?)", arrayOf<Any>(secret.iv, secret.ciphertext))
+        }
+        db = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(AppDatabase.MIGRATION_1_2).build()
+
+        val expected = Device("amp", "Amp", "audio", "generic", "custom-http", favorite = true, createdAtEpochMillis = 2)
+            .with(SavedConnection("amp", "generic-http", "192.168.1.30", 80, useTls = true))
+        assertEquals(expected, store.get("amp"))
+        assertEquals("Bearer abc123", CredentialStore(db.credentials()).get("amp"))
+        assertEquals("generic-http", db.devices().commands("amp").single().protocolId)
+        assertEquals("amp", db.remotes().allLayouts().single().deviceId)
+        // The references still work: deleting the device takes only what belongs to it.
+        db.devices().delete("amp")
+        assertNull(db.credentials().get("amp"))
+        assertNull(db.remotes().allLayouts().single().deviceId)
     }
 
     @Test fun bundledCatalogLoadsWithoutNetwork() = runTest {
@@ -108,10 +160,11 @@ class OfflinePersistenceTest {
         catalog.ensureSeeded()
         assertTrue(catalog.manufacturers.first().any { it.id == "roku" })
         assertTrue(catalog.protocolDefinitions().any { p -> p.discovery.any { it.value == "roku:ecp" } })
+        assertTrue(catalog.commands(tv, tv.connections.last()).any { it.id == "vol-up" })
     }
 
     @Test fun credentialsAreEncryptedAtRest() = runTest {
-        db.devices().upsert(amp)
+        store.save(amp)
         val store = CredentialStore(db.credentials())
         store.put("amp", "Bearer abc123")
         val raw = db.credentials().get("amp")!!
@@ -133,6 +186,7 @@ class OfflinePersistenceTest {
         assertEquals(2, summary.devices)
         assertEquals(1, summary.credentials)
         assertEquals("Bearer abc123", credentials.get("amp"))
+        assertEquals(tv, store.get("tv")!!.copy(createdAtEpochMillis = 1))
         assertEquals(2, db.activities().steps("a1").size)
     }
 }

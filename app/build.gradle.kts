@@ -87,6 +87,9 @@ android {
         resources.excludes += setOf("META-INF/*.version", "META-INF/**/LICENSE*", "DebugProbesKt.bin", "kotlin-tooling-metadata.json")
     }
 
+    // Database migrations are tested against the schemas of earlier versions.
+    sourceSets.getByName("androidTest").assets.srcDir("schemas")
+
     lint {
         abortOnError = true
         checkReleaseBuilds = true

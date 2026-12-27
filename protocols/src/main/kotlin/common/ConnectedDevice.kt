@@ -1,6 +1,7 @@
 package io.github.rakiir.universalremote.protocols.common
 
 import io.github.rakiir.universalremote.core.CommandResult
+import io.github.rakiir.universalremote.core.ConnectionResult
 import io.github.rakiir.universalremote.core.RemoteDevice
 import java.io.Closeable
 import java.io.IOException
@@ -53,12 +54,27 @@ abstract class ConnectedDevice internal constructor(
                 closeSession()
                 throw e
             }
-            idleJob = scope.launch {
-                delay(idleTimeoutMillis)
-                mutex.withLock { closeSession() }
-            }
+            closeWhenIdle()
         }
         CommandResult.Success
+    }
+
+    /** Opens the connection, which includes that the TV accepts this phone, and keeps it for the first command. */
+    final override suspend fun connect(): ConnectionResult = connecting {
+        mutex.withLock {
+            idleJob?.cancel()
+            if (session?.isOpen != true) reopen()
+            closeWhenIdle()
+        }
+    }
+
+    final override suspend fun disconnect() = mutex.withLock { idleJob?.cancel(); closeSession() }
+
+    private fun closeWhenIdle() {
+        idleJob = scope.launch {
+            delay(idleTimeoutMillis)
+            mutex.withLock { closeSession() }
+        }
     }
 
     private suspend fun reopen(): TvSession {

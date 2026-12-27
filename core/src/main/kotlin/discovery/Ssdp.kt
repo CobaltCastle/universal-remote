@@ -1,6 +1,11 @@
 package io.github.rakiir.universalremote.core.discovery
 
+import io.github.rakiir.universalremote.core.net.LocalEndpoint
+import io.github.rakiir.universalremote.core.net.LocalHttpClient
 import io.github.rakiir.universalremote.core.net.LocalNetworkPolicy
+import io.github.rakiir.universalremote.models.DeviceIdentifier
+import io.github.rakiir.universalremote.models.IdentifierKind
+import java.io.IOException
 import java.net.InetAddress
 import java.net.URI
 
@@ -68,9 +73,46 @@ data class UpnpDeviceDescription(
     val modelNumber: String?,
     val serialNumber: String?,
     val udn: String?,
-)
+) {
+    /** The model number when it adds something, as in "BRAVIA KD-55X80J". */
+    val model: String? get() = listOfNotNull(modelName, modelNumber?.takeIf { modelName?.contains(it) != true }).joinToString(" ").ifEmpty { null }
+
+    val identifiers: Set<DeviceIdentifier> get() = setOfNotNull(
+        DeviceIdentifier.of(IdentifierKind.UPNP_UDN, udn),
+        DeviceIdentifier.of(IdentifierKind.SERIAL_NUMBER, serialNumber),
+    )
+}
+
+/** Where a device describes itself. The address is left out because it changes. Written as `port/path`, with `s:` in front for HTTPS. */
+data class DescriptionLocation(val port: Int, val path: String, val useTls: Boolean = false) {
+    override fun toString() = "${if (useTls) "s:" else ""}$port$path"
+
+    companion object {
+        private val PATTERN = Regex("""^(s:)?(\d{1,5})(/[^\s]{0,512})$""")
+
+        fun of(uri: URI?): DescriptionLocation? {
+            val port = uri?.port?.takeIf { it in 1..65535 } ?: return null
+            val path = (uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/") + (uri.rawQuery?.let { "?$it" } ?: "")
+            return DescriptionLocation(port, path, uri.scheme == "https")
+        }
+
+        fun parse(text: String?): DescriptionLocation? {
+            val (tls, port, path) = PATTERN.matchEntire(text ?: return null)?.destructured ?: return null
+            return port.toInt().takeIf { it in 1..65535 }?.let { DescriptionLocation(it, path, tls.isNotEmpty()) }
+        }
+    }
+}
 
 object UpnpDescriptionParser {
+    /** Reads the description from the device itself. Null when it does not answer. */
+    suspend fun fetch(http: LocalHttpClient, address: InetAddress, location: DescriptionLocation): UpnpDeviceDescription? = try {
+        http.request(LocalEndpoint(address, location.port, location.useTls), "GET", location.path).takeIf { it.isSuccess }?.let { parse(it.body) }
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
     fun parse(xml: String): UpnpDeviceDescription {
         // Only the first <device> block; nested embedded devices are ignored.
         val device = Regex("""<device>([\s\S]*)</device>""").find(xml)?.groupValues?.get(1) ?: xml

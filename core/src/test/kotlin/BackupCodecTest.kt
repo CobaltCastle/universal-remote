@@ -6,7 +6,9 @@ import io.github.rakiir.universalremote.core.backup.BackupCodec
 import io.github.rakiir.universalremote.core.backup.BackupDocument
 import io.github.rakiir.universalremote.core.backup.BackupFormatException
 import io.github.rakiir.universalremote.core.backup.CommandBackup
+import io.github.rakiir.universalremote.core.backup.ConnectionBackup
 import io.github.rakiir.universalremote.core.backup.DeviceBackup
+import io.github.rakiir.universalremote.core.backup.IdentifierBackup
 import io.github.rakiir.universalremote.core.backup.PasswordCrypto
 import io.github.rakiir.universalremote.core.backup.RemoteButtonBackup
 import io.github.rakiir.universalremote.core.backup.RemoteLayoutBackup
@@ -21,10 +23,14 @@ class BackupCodecTest {
         createdAtEpochMillis = 1_700_000_000_000,
         appVersion = "1.0.0",
         devices = listOf(
-            DeviceBackup("d1", "Living room", "streaming", "roku-ecp", "roku", "roku-player", "192.168.1.20", 8060,
-                favorite = true),
-            DeviceBackup("d2", "Amp", "audio", "generic-http", host = "amp.local", port = 80,
-                commands = listOf(CommandBackup("c1", "Power", "POST /power"))),
+            DeviceBackup("d1", "Living room", "streaming", "roku", "roku-player", favorite = true,
+                connections = listOf(
+                    ConnectionBackup("n1", "roku-ecp", "192.168.1.20", 8060, discoveredName = "Roku"),
+                    ConnectionBackup("i1", "infrared", commandSetId = "ir-roku-tv", irProfileId = "roku-tv", confirmedAtEpochMillis = 7),
+                ),
+                preferredConnectionId = "i1", identifiers = listOf(IdentifierBackup("SERIAL_NUMBER", "x0001"))),
+            DeviceBackup("d2", "Amp", "audio", connections = listOf(ConnectionBackup("d2", "generic-http", "amp.local", 80)),
+                preferredConnectionId = "d2", commands = listOf(CommandBackup("c1", "Power", "POST /power", "generic-http"))),
         ),
         remotes = listOf(RemoteLayoutBackup("r1", "Movie night", null, 3, false,
             listOf(RemoteButtonBackup("b1", 0, "Home", "d1", "Home")))),
@@ -35,8 +41,29 @@ class BackupCodecTest {
 
     @Test fun roundTripPreservesEverything() {
         val text = BackupCodec.encode(document)
-        assertTrue(text.contains("\"formatVersion\": 1"))
+        assertTrue(text.contains("\"formatVersion\": 2"))
         assertEquals(document, BackupCodec.decode(text))
+    }
+
+    /** Files written before devices could have several connections. */
+    @Test fun version1BackupsAreUpgraded() {
+        val old = """
+            {"format":"universal-remote-backup","formatVersion":1,"createdAtEpochMillis":1,"appVersion":"1.0.0",
+             "devices":[{"id":"d2","name":"Amp","categoryId":"audio","protocolId":"generic-http","host":"amp.local","port":80,
+               "useTls":true,"favorite":true,"commands":[{"id":"c1","label":"Power","payload":"POST /power"}]}]}
+        """.trimIndent()
+        val device = BackupCodec.decode(old).devices.single()
+        assertEquals(
+            DeviceBackup("d2", "Amp", "audio", favorite = true,
+                connections = listOf(ConnectionBackup("d2", "generic-http", "amp.local", 80, useTls = true)),
+                preferredConnectionId = "d2", commands = listOf(CommandBackup("c1", "Power", "POST /power", "generic-http"))),
+            device,
+        )
+    }
+
+    @Test(expected = BackupFormatException::class)
+    fun damagedVersion1BackupsAreRejected() {
+        BackupCodec.decode("""{"format":"universal-remote-backup","formatVersion":1,"createdAtEpochMillis":1,"appVersion":"1","devices":[{"id":"x"}]}""")
     }
 
     @Test fun credentialsAreNeverPlaintext() {

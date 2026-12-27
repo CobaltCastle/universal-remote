@@ -20,29 +20,29 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class CredentialStore(private val dao: CredentialDao) : DeviceCredentials {
 
-    override suspend fun put(deviceId: String, secret: String) {
+    override suspend fun put(connectionId: String, secret: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        cipher.updateAAD(deviceId.toByteArray())
+        cipher.updateAAD(connectionId.toByteArray())
         val ciphertext = cipher.doFinal(secret.toByteArray())
-        dao.upsert(CredentialEntity(deviceId, cipher.iv, ciphertext))
+        dao.upsert(CredentialEntity(connectionId, cipher.iv, ciphertext))
     }
 
-    override suspend fun get(deviceId: String): String? {
-        val entity = dao.get(deviceId) ?: return null
+    override suspend fun get(connectionId: String): String? {
+        val entity = dao.get(connectionId) ?: return null
         return decrypt(entity)
     }
 
-    override suspend fun has(deviceId: String): Boolean = dao.get(deviceId) != null
+    override suspend fun has(connectionId: String): Boolean = dao.get(connectionId) != null
 
-    override suspend fun remove(deviceId: String) = dao.delete(deviceId)
+    override suspend fun remove(connectionId: String) = dao.delete(connectionId)
 
-    suspend fun all(): Map<String, String> = dao.all().mapNotNull { e -> decrypt(e)?.let { e.deviceId to it } }.toMap()
+    suspend fun all(): Map<String, String> = dao.all().mapNotNull { e -> decrypt(e)?.let { e.connectionId to it } }.toMap()
 
     private fun decrypt(entity: CredentialEntity): String? = runCatching {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, entity.iv))
-        cipher.updateAAD(entity.deviceId.toByteArray())
+        cipher.updateAAD(entity.connectionId.toByteArray())
         String(cipher.doFinal(entity.ciphertext))
     }.getOrNull()
 

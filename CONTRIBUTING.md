@@ -26,7 +26,7 @@ CI enforces most of these automatically (see the README's "Privacy verification"
 ## Getting started
 
 ```sh
-./gradlew :core:test :protocols:test   # fast, no Android SDK needed
+./gradlew :models:test :core:test :protocols:test   # fast, no Android SDK needed
 ./gradlew :app:assembleDebug   # needs JDK 17 and the Android SDK
 python3 scripts/verify_privacy.py
 ```

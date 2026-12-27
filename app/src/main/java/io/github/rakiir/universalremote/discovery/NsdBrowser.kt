@@ -56,11 +56,14 @@ class NsdBrowser(private val context: Context) : MdnsBrowser {
         nsd.resolveService(service, object : NsdManager.ResolveListener {
             override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) { result.complete(null) }
             override fun onServiceResolved(info: NsdServiceInfo) {
-                result.complete(info.host?.let { MdnsService(info.serviceName, it, info.port) })
+                result.complete(info.host?.let { MdnsService(info.serviceName, it, info.port, attributes(info)) })
             }
         })
         return withTimeoutOrNull(RESOLVE_TIMEOUT_MILLIS) { result.await() }
     }
+
+    private fun attributes(info: NsdServiceInfo): Map<String, String> =
+        info.attributes.orEmpty().mapNotNull { (key, value) -> value?.let { key.lowercase() to String(it) } }.toMap()
 
     /** Whether the phone is on a network where devices can be found at all. */
     fun isOnLocalNetwork(): Boolean {

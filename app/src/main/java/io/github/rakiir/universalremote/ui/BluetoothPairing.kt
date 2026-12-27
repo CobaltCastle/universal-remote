@@ -30,14 +30,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rakiir.universalremote.bluetooth.BluetoothReadiness
 import io.github.rakiir.universalremote.bluetooth.BluetoothRemote
 import io.github.rakiir.universalremote.models.Device
+import io.github.rakiir.universalremote.models.SavedConnection
 
 /** Pairs the phone with a TV as a Bluetooth remote. The TV searches for the phone, so the app never scans. */
 @Composable
-fun PairBluetoothScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modifier: Modifier) {
+fun PairBluetoothScreen(vm: AppViewModel, nav: Navigator, deviceId: String, connectionId: String, modifier: Modifier) {
     val device by remember(deviceId) { vm.device(deviceId) }.collectAsStateWithLifecycle(null)
     val readiness by vm.bluetooth.collectAsStateWithLifecycle()
     val state by vm.pairing.collectAsStateWithLifecycle()
     val d = device ?: return
+    val connection = d.connection(connectionId) ?: return
 
     DisposableEffect(deviceId) { onDispose { vm.cancelPairing() } }
     LifecycleStartEffect(deviceId) {
@@ -62,7 +64,7 @@ fun PairBluetoothScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modi
                     BluetoothReadiness.UNSUPPORTED ->
                         Text("This phone cannot act as a Bluetooth remote. That needs Bluetooth and Android 9 or newer.")
                     BluetoothReadiness.NEEDS_PERMISSION -> AskPermission(vm)
-                    BluetoothReadiness.OFF, BluetoothReadiness.READY -> PairingSteps(vm, d, readiness)
+                    BluetoothReadiness.OFF, BluetoothReadiness.READY -> PairingSteps(vm, d, connection, readiness)
                 }
             }
         }
@@ -90,7 +92,7 @@ private fun AskPermission(vm: AppViewModel) {
 }
 
 @Composable
-private fun PairingSteps(vm: AppViewModel, device: Device, readiness: BluetoothReadiness) {
+private fun PairingSteps(vm: AppViewModel, device: Device, connection: SavedConnection, readiness: BluetoothReadiness) {
     val hosts by remember(readiness) { vm.bluetoothHosts() }.collectAsStateWithLifecycle(emptyList())
     // Android's own dialog. It also turns Bluetooth on if it is off.
     val visible = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.refreshBluetooth() }
@@ -116,7 +118,7 @@ private fun PairingSteps(vm: AppViewModel, device: Device, readiness: BluetoothR
         ListItem(
             headlineContent = { Text(host.name) },
             supportingContent = { Text(if (host.connected) "Connected" else "Paired with this phone") },
-            modifier = Modifier.clickableRow { vm.chooseBluetoothHost(device, host.address) },
+            modifier = Modifier.clickableRow { vm.chooseBluetoothHost(device, connection, host.address) },
         )
         HorizontalDivider()
     }
