@@ -35,7 +35,7 @@ protocol that has no implementation, or contains a command its protocol rejects.
 2. Bump `catalogVersion`.
 3. Run `./gradlew :protocols:test`.
 4. Cite your source for the commands in the pull request. Only use
-   information you are allowed to redistribute under GPL-3.0-or-later
+   information you are allowed to redistribute under the project's non-commercial license
    (public protocol documentation, your own measurements). Never copy
    proprietary code databases.
 

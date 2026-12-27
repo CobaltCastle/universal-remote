@@ -77,12 +77,8 @@ higher than the last so phones accept it as an update. Builds without
 
 ### F-Droid
 
-The project is structured for F-Droid inclusion: FOSS license, no proprietary
-dependencies, only Maven Central and Google Maven repositories, no
-`dependenciesInfo` blob, Fastlane metadata in `fastlane/metadata/android/`,
-and reproducible builds so F-Droid can publish the developer-signed APK. A
-metadata file for `fdroiddata` would use `gradle: [yes]`, `subdir: app` and
-`AutoUpdateMode: Version`, `UpdateCheckMode: Tags`.
+The official F-Droid repository only accepts apps under a free and open-source
+license, so it cannot include this app while the license is non-commercial.
 
 ## Dependency management
 

@@ -6,7 +6,7 @@ is a property of the code, not of a policy document.
 
 ## Principles
 
-1. Free and open-source software (GPL-3.0-or-later).
+1. Free of charge for personal, non-commercial use, with public source code (Personal Use, Non-Commercial License).
 2. Zero advertisements, tracking, telemetry and analytics.
 3. Zero account requirements and no cloud dependencies.
 4. No mandatory internet connectivity: network access is limited to the user's local network.

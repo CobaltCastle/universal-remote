@@ -66,7 +66,7 @@ android {
         }
     }
 
-    // F-Droid and reproducible builds: do not embed the Google-signed
+    // Reproducible builds: do not embed the Google-signed
     // dependency metadata blob in the APK or bundle.
     dependenciesInfo {
         includeInApk = false
