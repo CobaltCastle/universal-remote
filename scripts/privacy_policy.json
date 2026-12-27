@@ -32,7 +32,7 @@
     "junit:junit", "org.hamcrest", "net.bytebuddy", "javax.inject", "com.squareup:javawriter"
   ],
   "allowed_url_hosts": [
-    "schemas.android.com", "www.w3.org", "localhost", "127.0.0.1"
+    "schemas.android.com", "www.w3.org", "schemas.xmlsoap.org", "localhost", "127.0.0.1"
   ],
   "sensitive_log_words": [
     "password", "passwd", "secret", "token", "credential", "authorization", "apikey", "api_key", "passphrase"

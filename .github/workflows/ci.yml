@@ -31,8 +31,8 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
 
-      - name: Unit tests (core, works without Android SDK or network)
-        run: ./gradlew :core:test
+      - name: Unit tests (core and protocols, against simulated TVs on this machine)
+        run: ./gradlew :core:test :protocols:test
 
       - name: Android unit tests, lint, debug and release builds
         run: ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
@@ -43,6 +43,7 @@ jobs:
           name: reports
           path: |
             core/build/reports
+            protocols/build/reports
             app/build/reports
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v5
@@ -76,19 +77,19 @@ jobs:
         run: |
           mkdir -p build/audit
           ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > build/audit/app-releaseRuntimeClasspath.txt
-          ./gradlew -q :core:dependencies --configuration runtimeClasspath > build/audit/core-runtimeClasspath.txt
+          ./gradlew -q :protocols:dependencies --configuration runtimeClasspath > build/audit/protocols-runtimeClasspath.txt
 
       - name: Known-vulnerability scan of shipped dependencies (OSV)
         run: |
           # Only what ends up in the APK: runtime classpath entries from the lockfiles.
-          grep -h -E 'releaseRuntimeClasspath|^[^#].*=.*runtimeClasspath' app/gradle.lockfile core/gradle.lockfile \
+          grep -h -E 'releaseRuntimeClasspath|^[^#].*=.*runtimeClasspath' {app,models,core,protocols}/gradle.lockfile \
             | sed -E 's/=.*$/=runtimeClasspath/' | sort -u > build/audit/gradle.lockfile
           go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
           ~/go/bin/osv-scanner scan source --lockfile=build/audit/gradle.lockfile --format=markdown | tee build/audit/osv.md
 
       - name: Informational scan of build-time dependencies (OSV)
         continue-on-error: true
-        run: ~/go/bin/osv-scanner scan source --lockfile=app/gradle.lockfile --lockfile=core/gradle.lockfile
+        run: ~/go/bin/osv-scanner scan source --lockfile=app/gradle.lockfile --lockfile=models/gradle.lockfile --lockfile=core/gradle.lockfile --lockfile=protocols/gradle.lockfile
 
       - uses: actions/upload-artifact@v5
         if: always()
@@ -111,14 +112,14 @@ jobs:
         run: |
           mkdir -p build/privacy
           ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > build/privacy/app-release-deps.txt
-          ./gradlew -q :core:dependencies --configuration runtimeClasspath > build/privacy/core-deps.txt
+          ./gradlew -q :protocols:dependencies --configuration runtimeClasspath > build/privacy/protocols-deps.txt
           ./gradlew :app:processReleaseMainManifest
 
       - name: Verify no tracking or advertising libraries, permissions, destinations and logs
         run: |
           python3 scripts/verify_privacy.py \
             --deps-report build/privacy/app-release-deps.txt \
-            --deps-report build/privacy/core-deps.txt \
+            --deps-report build/privacy/protocols-deps.txt \
             --checklist build/privacy/RELEASE_CHECKLIST.md
       - name: Publish checklist
         if: always()

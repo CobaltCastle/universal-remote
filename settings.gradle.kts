@@ -30,5 +30,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "universal-remote"
 
+include(":models")
 include(":core")
+include(":protocols")
 include(":app")

@@ -38,6 +38,12 @@ Especially interesting:
 - Network access is limited in code to loopback, private, link-local and
   unique-local addresses; host names are only resolved if they are local names
   and every resolved address must be local; HTTP redirects are not followed.
-- Only system certificate authorities are trusted.
+- Only system certificate authorities are trusted, with one exception: TVs use
+  self-signed certificates, so the app remembers a TV's public key when you
+  pair it and refuses any other key for that TV afterwards. The first
+  connection has nothing to compare with, so pair on a network you trust.
+- Sony TVs, and older models of some other brands, only offer an unencrypted
+  local connection. Others on the same Wi-Fi could read their pairing secret;
+  do not reuse a password as the Sony pre-shared key.
 - Logs are redacted and kept in memory; they are written only to a file the
   user selects.

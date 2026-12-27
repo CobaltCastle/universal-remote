@@ -19,13 +19,34 @@ Privacy is enforced by the architecture and checked automatically on every build
 
 | Feature | Details |
 | --- | --- |
-| Supported devices | Roku players and Roku TVs (Roku External Control Protocol, local HTTP); any device with a simple local HTTP API (your own commands); a built-in Demo TV that needs no network |
+| Supported devices | Samsung, LG, Sony, Vizio, Roku, Android TV / Google TV and Hisense VIDAA TVs over Wi-Fi (see [Supported TVs](#supported-tvs)); any device with a simple local HTTP API (your own commands); a built-in Demo TV that needs no network |
 | Discovery | SSDP/UPnP and mDNS/DNS-SD on your Wi-Fi only, while the Find devices screen is open |
 | Manual setup | Add any device by IP address or local host name (`*.local`, `*.lan`, `*.home.arpa`) |
 | Custom remotes | Build button grids mixing commands from several devices |
 | Activities | Run a sequence of commands with delays, e.g. "TV on, amp on, HDMI 1" |
 | Favorites | Star devices, remotes and activities to keep them on top |
 | Backup | Versioned JSON export/import via the system file picker; credentials only if you opt in, encrypted with your password |
+
+## Supported TVs
+
+Everything goes straight from the phone to the TV. You pair once, and no brand account or cloud service is involved.
+
+| TV | Works with | First-time setup |
+| --- | --- | --- |
+| Samsung | Smart TVs from 2016 on | Choose *Allow* on the TV |
+| LG | webOS TVs from 2014 on | Accept the request on the TV |
+| Sony | BRAVIA smart TVs with IP control | On the TV, under **Settings > Network > Home network > IP control**, set *Authentication* to *Normal and Pre-Shared Key* and choose a key, then enter it in the app. Menu names vary by model. A Sony with Android TV or Google TV can be added as Android TV instead |
+| Vizio | SmartCast TVs from 2016 on | Enter the PIN shown on the TV |
+| Android TV / Google TV | Chromecast with Google TV and TVs from Sony, TCL, Hisense, Philips and others | Enter the code shown on the TV |
+| Hisense VIDAA | Models that accept local apps, mostly before 2022 | Enter the PIN shown on the TV |
+| Roku | Players and Roku TVs | **Settings > System > Advanced system settings > Control by mobile apps > Network access**: *Default* or *Permissive* |
+
+Known limits:
+
+- These connections are tested against simulated TVs. Reports from real models are welcome.
+- Samsung's 2014 and 2015 models use a different encrypted protocol and are not supported.
+- Newer Hisense VIDAA firmware only accepts Hisense's own app, and this project does not ship keys taken from it.
+- Turning a TV on over Wi-Fi depends on the model and its "turn on with mobile" or "quick start" setting. Android TV and VIDAA can only be toggled while they are still on the network.
 
 Infrared and Bluetooth are not implemented yet; the permissions for them are deliberately not requested until they are.
 
@@ -53,7 +74,7 @@ Planned, only when the matching feature ships: `BLUETOOTH_CONNECT`/`BLUETOOTH_SC
 
 Android 8.0 (API 26) or newer. Google Play Services are not needed.
 
-For a Roku, turn on **Settings > System > Advanced system settings > Control by mobile apps > Network access** (set to *Default* or *Permissive*).
+To set up your TV, see [Supported TVs](#supported-tvs).
 
 ## Build from source
 
@@ -62,7 +83,7 @@ Requirements: JDK 17 and the Android SDK (platform 36). Everything else is fetch
 ```sh
 git clone https://github.com/Rakiir/universal-remote.git
 cd universal-remote
-./gradlew :core:test            # pure-Kotlin tests, no Android SDK needed
+./gradlew :core:test :protocols:test  # pure-Kotlin tests, no Android SDK needed
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease  # app/build/outputs/apk/release/app-release-unsigned.apk
 ```
@@ -110,8 +131,10 @@ Run the privacy checks locally with `python3 scripts/verify_privacy.py`.
 
 | Path | Contents |
 | --- | --- |
-| `core/` | Pure Kotlin: device catalog model, backup format and encryption, local-network policy, SSDP parsing, protocol implementations |
-| `app/` | Android app: Room database, DataStore, Keystore credential store, discovery, Compose UI |
+| `models/` | `Device`, `RemoteCommand`, `DeviceCapabilities` and the catalog model |
+| `core/` | `DeviceManager`, `DeviceDiscovery`, `CommandManager`, `RemoteDevice`, plus local networking, backup format and logging |
+| `protocols/` | One folder per protocol: `androidtv`, `roku`, `webos`, `samsung`, `smartcast`, `bravia`, `vidaa`, `generic` |
+| `app/` | Android app: storage, Keystore credential store, mDNS, and `ui/` with `DeviceSelection`, `RemoteControl` and `Settings` |
 | `app/src/main/assets/catalog/catalog.json` | Bundled manufacturer, model, protocol and command definitions |
 | `scripts/` | Privacy verification and its policy file |
 | `docs/` | [Architecture](docs/ARCHITECTURE.md), [building and releasing](docs/BUILDING.md), [backup format](docs/BACKUP_FORMAT.md), [device catalog](docs/DEVICE_CATALOG.md), [release checklist](docs/RELEASE_CHECKLIST.md) |

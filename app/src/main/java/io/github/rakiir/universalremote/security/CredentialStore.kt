@@ -2,6 +2,7 @@ package io.github.rakiir.universalremote.security
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import io.github.rakiir.universalremote.core.DeviceCredentials
 import io.github.rakiir.universalremote.data.CredentialDao
 import io.github.rakiir.universalremote.data.CredentialEntity
 import java.security.KeyStore
@@ -17,9 +18,9 @@ import javax.crypto.spec.GCMParameterSpec
  * never logged and never included in a backup unless the user explicitly
  * chooses an encrypted, password-protected export.
  */
-class CredentialStore(private val dao: CredentialDao) {
+class CredentialStore(private val dao: CredentialDao) : DeviceCredentials {
 
-    suspend fun put(deviceId: String, secret: String) {
+    override suspend fun put(deviceId: String, secret: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD(deviceId.toByteArray())
@@ -27,14 +28,14 @@ class CredentialStore(private val dao: CredentialDao) {
         dao.upsert(CredentialEntity(deviceId, cipher.iv, ciphertext))
     }
 
-    suspend fun get(deviceId: String): String? {
+    override suspend fun get(deviceId: String): String? {
         val entity = dao.get(deviceId) ?: return null
         return decrypt(entity)
     }
 
-    suspend fun has(deviceId: String): Boolean = dao.get(deviceId) != null
+    override suspend fun has(deviceId: String): Boolean = dao.get(deviceId) != null
 
-    suspend fun remove(deviceId: String) = dao.delete(deviceId)
+    override suspend fun remove(deviceId: String) = dao.delete(deviceId)
 
     suspend fun all(): Map<String, String> = dao.all().mapNotNull { e -> decrypt(e)?.let { e.deviceId to it } }.toMap()
 

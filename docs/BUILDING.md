@@ -6,7 +6,7 @@
 - Android SDK with platform 36 (`ANDROID_HOME` or `local.properties` with `sdk.dir=`).
 - Nothing else: the Gradle wrapper downloads Gradle 8.14.3 and verifies its SHA-256.
 
-`./gradlew :core:test` works without the Android SDK.
+`./gradlew :core:test :protocols:test` works without the Android SDK.
 
 ## Builds
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | `./gradlew :app:assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` (application id `io.github.rakiir.universalremote.debug`, installs next to the release) |
 | `./gradlew :app:assembleRelease` | `app/build/outputs/apk/release/app-release-unsigned.apk` (minified with R8) |
-| `./gradlew :core:test :app:testDebugUnitTest` | Unit tests |
+| `./gradlew :core:test :protocols:test :app:testDebugUnitTest` | Unit tests |
 | `./gradlew :app:connectedDebugAndroidTest` | Instrumented tests on a connected device or emulator |
 | `./gradlew :app:lintRelease` | Android lint |
 | `python3 scripts/verify_privacy.py` | Privacy checks (run `./gradlew :app:processReleaseMainManifest` first to check the merged manifest) |
@@ -88,7 +88,7 @@ metadata file for `fdroiddata` would use `gradle: [yes]`, `subdir: app` and
 
 - Versions live in `gradle/libs.versions.toml`.
 - Every resolvable configuration is locked (`dependencyLocking { lockAllConfigurations() }`),
-  so the resolved tree is recorded in `app/gradle.lockfile` and `core/gradle.lockfile`.
+  so the resolved tree is recorded in the `gradle.lockfile` of each module.
 - After changing versions, run `./gradlew resolveAndLockAll --write-locks` (or the
   *Update lockfiles* workflow from the Actions tab) and commit the lockfiles.
 - CI fails if lockfiles are out of date, if a denied library appears, or if a

@@ -11,7 +11,7 @@ Universal Remote controls the devices in your home directly over your own Wi-Fi.
 
 <b>Features</b>
 <ul>
-<li>Roku players and Roku TVs (local External Control Protocol)</li>
+<li>Samsung, LG, Sony, Vizio, Roku, Hisense, Android TV and Google TV over Wi-Fi</li>
 <li>Any device with a simple local HTTP API, with your own commands</li>
 <li>Find devices on your network with SSDP and mDNS</li>
 <li>Custom remotes that combine buttons from several devices</li>

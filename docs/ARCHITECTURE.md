@@ -15,24 +15,34 @@ is a property of the code, not of a policy document.
 ## Modules
 
 ```
-core/   Pure Kotlin/JVM. No Android dependency, testable anywhere.
-        catalog/    Device catalog model + validating parser
-        protocol/   DeviceController implementations (Roku ECP, custom HTTP, demo)
-        net/        LocalNetworkPolicy, LocalHttpClient
-        discovery/  SSDP request/response handling, UPnP description parsing
-        backup/     Versioned backup format, PBKDF2 + AES-GCM password encryption
-        log/        Secret redaction
-app/    Android application
-        data/       Room database, DAOs, DataStore preferences, catalog seeding
-        security/   Android Keystore credential store
-        discovery/  SSDP sockets and NsdManager (mDNS) on the device
-        backup/     Export/import through the Storage Access Framework
-        control/    Sends commands and runs activities
-        ui/         Jetpack Compose screens
+models/     Pure Kotlin/JVM data: Device, RemoteCommand, DeviceCapabilities,
+            DiscoveredDevice, and the catalog model with its validating parser
+core/       Pure Kotlin/JVM. No Android dependency, testable anywhere.
+            DeviceManager     add, validate, pair and delete devices
+            DeviceDiscovery   SSDP and mDNS search matched against the catalog
+            CommandManager    sends commands and runs activities
+            RemoteDevice      the interface every protocol implements
+            net/        LocalNetworkPolicy, HTTP, TLS and WebSocket clients, Wake-on-LAN
+            discovery/  SSDP request/response handling, UPnP description parsing
+            backup/     Versioned backup format, PBKDF2 + AES-GCM password encryption
+            log/        Secret redaction
+protocols/  Pure Kotlin/JVM. One folder per protocol: androidtv, bravia, generic,
+            roku, samsung, smartcast, vidaa, webos. ProtocolRegistry creates
+            devices, TvPairing pairs them.
+app/        Android application
+            data/       Room database, DAOs, DataStore preferences, catalog seeding
+            security/   Android Keystore credential store
+            discovery/  NsdManager (mDNS) on the device
+            backup/     Export/import through the Storage Access Framework
+            ui/         Compose screens: DeviceSelection, RemoteControl, Settings, ...
 ```
 
+Modules depend on each other in one direction: `models` <- `core` <-
+`protocols` <- `app`. `core` never names a brand; it receives the protocols as
+a `RemoteDeviceFactory`. The screens stay in `app` because Compose needs Android.
+
 Device **definitions** (`app/src/main/assets/catalog/catalog.json`) are data;
-**protocols** (`core/protocol`) are code. Adding a model is a JSON change.
+**protocols** (`protocols/`) are code. Adding a model is a JSON change.
 
 ## Storage (all on the device)
 
@@ -71,8 +81,9 @@ Allowed:
 
 - SSDP M-SEARCH to `239.255.255.250:1900` and the unicast replies.
 - mDNS/DNS-SD through Android's `NsdManager`.
-- HTTP/HTTPS (and future WebSocket or manufacturer protocols) to configured
-  devices on the local network.
+- HTTP, WebSocket, MQTT and Android TV remote connections, with TLS where the
+  device offers it, to configured devices on the local network.
+- A Wake-on-LAN broadcast on the local network when the user turns on a paired TV.
 
 Enforced in code by `LocalNetworkPolicy`:
 
@@ -96,7 +107,12 @@ downloads of device definitions.
 
 The network security config allows cleartext because many home devices (for
 example Roku ECP) only speak HTTP; locality is enforced by the policy above.
-Only system CAs are trusted.
+Only system CAs are trusted, except for paired TVs, which use self-signed
+certificates: `PinnedTrust` stores the TV's public key when it is paired and
+refuses every other key before any credential is sent. The pin and the pairing
+secret are stored together in the encrypted credential.
+
+Connections that a TV needs open are closed after 20 seconds without a command.
 
 ## Privacy controls
 

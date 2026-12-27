@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 POLICY = json.loads((ROOT / "scripts" / "privacy_policy.json").read_text())
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
-SOURCE_DIRS = ["app/src/main", "core/src/main"]
+SOURCE_DIRS = ["app/src/main", "core/src/main", "models/src/main", "protocols/src/main"]
 
 
 class Check:

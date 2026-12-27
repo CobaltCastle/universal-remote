@@ -107,7 +107,7 @@ class OfflinePersistenceTest {
         val catalog = CatalogRepository(context, db, prefs)
         catalog.ensureSeeded()
         assertTrue(catalog.manufacturers.first().any { it.id == "roku" })
-        assertTrue(catalog.discoveryTargets().any { it.value == "roku:ecp" })
+        assertTrue(catalog.protocolDefinitions().any { p -> p.discovery.any { it.value == "roku:ecp" } })
     }
 
     @Test fun credentialsAreEncryptedAtRest() = runTest {
