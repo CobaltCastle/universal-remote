@@ -38,7 +38,7 @@ private fun DeviceCommandPicker(vm: AppViewModel, onPick: (Device, RemoteCommand
     if (d == null) {
         PickerDialog("Choose a device", devices, { it.name }, { device = it }, onDismiss)
     } else {
-        val commands by remember(d.id) { vm.commandsFor(d) }.collectAsStateWithLifecycle(emptyList())
+        val commands by remember(d) { vm.commandsFor(d) }.collectAsStateWithLifecycle(emptyList())
         PickerDialog("Choose a command", commands, { it.label }, { onPick(d, it) }, onDismiss)
     }
 }

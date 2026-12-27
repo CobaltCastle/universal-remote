@@ -1,6 +1,7 @@
 package io.github.rakiir.universalremote.protocols.generic
 
 import io.github.rakiir.universalremote.core.CommandResult
+import io.github.rakiir.universalremote.core.ConnectionResult
 import io.github.rakiir.universalremote.core.RemoteDevice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,4 +19,6 @@ class DemoDevice : RemoteDevice {
         _received.value = (_received.value + payload).takeLast(50)
         return CommandResult.Success
     }
+
+    override suspend fun connect(): ConnectionResult = ConnectionResult.Connected
 }

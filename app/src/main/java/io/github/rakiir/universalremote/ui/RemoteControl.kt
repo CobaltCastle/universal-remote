@@ -35,9 +35,8 @@ fun DeviceRemoteScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modif
     val settings by vm.settings.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     val d = device ?: return
-    val protocols by vm.protocols.collectAsStateWithLifecycle()
-    val pairable = d.protocolId == Protocols.BLUETOOTH_HID || protocols.any { it.id == d.protocolId && it.requiresCredentials }
-    val commands by remember(d.id, d.modelId) { vm.commandsFor(d) }.collectAsStateWithLifecycle(emptyList())
+    val preferred = d.preferred
+    val commands by remember(d) { vm.commandsFor(d) }.collectAsStateWithLifecycle(emptyList())
     var addCommand by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -45,11 +44,14 @@ fun DeviceRemoteScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modif
         Text(d.name, style = MaterialTheme.typography.headlineSmall)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { nav.go(Screen.EditDevice(d.id)) }) { Text("Edit") }
-            TextButton(onClick = { addCommand = true }) { Text("+ Command") }
-            if (pairable) TextButton(onClick = { nav.go(pairingScreen(d.id, d.protocolId)) }) { Text("Pair") }
+            TextButton(onClick = { nav.go(Screen.Connections(d.id)) }) { Text("Connections") }
+            if (preferred != null) TextButton(onClick = { addCommand = true }) { Text("+ Command") }
             TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
         }
-        if (commands.isEmpty()) {
+        Text(preferred?.let(::connectionSummary) ?: "No connection", style = MaterialTheme.typography.bodySmall)
+        if (preferred == null) {
+            Text("There is no way to reach this device at the moment. Add a connection under \"Connections\".", Modifier.padding(vertical = 16.dp))
+        } else if (commands.isEmpty()) {
             Text("This device has no commands yet. Add your own with \"+ Command\".", Modifier.padding(vertical = 16.dp))
         }
         LazyVerticalGrid(
@@ -68,7 +70,7 @@ fun DeviceRemoteScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modif
 
     if (addCommand) {
         CustomCommandDialog(
-            protocolId = d.protocolId,
+            protocolId = preferred?.protocolId.orEmpty(),
             onSave = { label, payload -> vm.addCustomCommand(d.id, label, payload); addCommand = false },
             onDismiss = { addCommand = false },
         )
@@ -76,7 +78,7 @@ fun DeviceRemoteScreen(vm: AppViewModel, nav: Navigator, deviceId: String, modif
     if (confirmDelete) {
         ConfirmDialog(
             title = "Delete ${d.name}?",
-            text = "Its own commands and saved credential are removed. Custom remotes and activities that use it are kept.",
+            text = "Its connections with their saved credentials and its own commands are removed. Custom remotes and activities that use it are kept.",
             confirm = "Delete",
             onConfirm = { confirmDelete = false; vm.deleteDevice(d.id); nav.back() },
             onDismiss = { confirmDelete = false },
@@ -98,6 +100,7 @@ private fun CustomCommandDialog(protocolId: String, onSave: (String, String) -> 
         Protocols.ANDROID_TV -> "Android key name, e.g. KEYCODE_SEARCH"
         Protocols.HISENSE_VIDAA -> "Hisense key name, e.g. KEY_SUBTITLE"
         Protocols.BLUETOOTH_HID -> "Key name or HID code, e.g. SEARCH or consumer:0xE9"
+        Protocols.INFRARED -> "Infrared code, e.g. nec:04FB:02 or raw:38000:9000,4500,560"
         else -> "Command"
     }
     androidx.compose.material3.AlertDialog(

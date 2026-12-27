@@ -13,26 +13,50 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DeviceDao {
+    @Transaction
     @Query("SELECT * FROM devices ORDER BY favorite DESC, name COLLATE NOCASE")
-    fun observeAll(): Flow<List<DeviceEntity>>
+    fun observeAll(): Flow<List<StoredDevice>>
 
+    @Transaction
     @Query("SELECT * FROM devices WHERE id = :id")
-    fun observe(id: String): Flow<DeviceEntity?>
+    fun observe(id: String): Flow<StoredDevice?>
 
+    @Transaction
     @Query("SELECT * FROM devices WHERE id = :id")
-    suspend fun get(id: String): DeviceEntity?
+    suspend fun get(id: String): StoredDevice?
 
+    @Transaction
     @Query("SELECT * FROM devices")
-    suspend fun all(): List<DeviceEntity>
+    suspend fun all(): List<StoredDevice>
+
+    /** Writes a device with its connections and identifiers, and removes those it no longer has. */
+    @Transaction
+    suspend fun save(device: DeviceEntity, connections: List<DeviceConnectionEntity>, identifiers: List<DeviceIdentifierEntity>) {
+        upsert(device)
+        deleteOtherConnections(device.id, connections.map { it.id })
+        upsertConnections(connections)
+        deleteIdentifiers(device.id)
+        insertIdentifiers(identifiers)
+    }
 
     @Upsert suspend fun upsert(device: DeviceEntity)
-    @Upsert suspend fun upsertAll(devices: List<DeviceEntity>)
+    @Upsert suspend fun upsertConnections(connections: List<DeviceConnectionEntity>)
+    @Insert suspend fun insertIdentifiers(identifiers: List<DeviceIdentifierEntity>)
+
+    @Query("DELETE FROM device_connections WHERE deviceId = :deviceId AND id NOT IN (:keep)")
+    suspend fun deleteOtherConnections(deviceId: String, keep: List<String>)
+
+    @Query("DELETE FROM device_identifiers WHERE deviceId = :deviceId")
+    suspend fun deleteIdentifiers(deviceId: String)
 
     @Query("DELETE FROM devices WHERE id = :id")
     suspend fun delete(id: String)
 
     @Query("SELECT * FROM device_commands WHERE deviceId = :deviceId ORDER BY label COLLATE NOCASE")
     fun observeCommands(deviceId: String): Flow<List<DeviceCommandEntity>>
+
+    @Query("SELECT * FROM device_commands WHERE deviceId = :deviceId")
+    suspend fun commands(deviceId: String): List<DeviceCommandEntity>
 
     @Query("SELECT * FROM device_commands")
     suspend fun allCommands(): List<DeviceCommandEntity>
@@ -95,15 +119,15 @@ interface ActivityDao {
 
 @Dao
 interface CredentialDao {
-    @Query("SELECT * FROM credentials WHERE deviceId = :deviceId")
-    suspend fun get(deviceId: String): CredentialEntity?
+    @Query("SELECT * FROM credentials WHERE connectionId = :connectionId")
+    suspend fun get(connectionId: String): CredentialEntity?
 
     @Query("SELECT * FROM credentials") suspend fun all(): List<CredentialEntity>
 
     @Upsert suspend fun upsert(credential: CredentialEntity)
 
-    @Query("DELETE FROM credentials WHERE deviceId = :deviceId")
-    suspend fun delete(deviceId: String)
+    @Query("DELETE FROM credentials WHERE connectionId = :connectionId")
+    suspend fun delete(connectionId: String)
 }
 
 @Dao

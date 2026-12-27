@@ -1,9 +1,12 @@
 package io.github.rakiir.universalremote.protocols.generic
 
 import io.github.rakiir.universalremote.core.CommandResult
+import io.github.rakiir.universalremote.core.ConnectionResult
 import io.github.rakiir.universalremote.core.RemoteDevice
+import io.github.rakiir.universalremote.core.net.EndpointCheck
 import io.github.rakiir.universalremote.core.net.LocalEndpoint
 import io.github.rakiir.universalremote.core.net.LocalHttpClient
+import io.github.rakiir.universalremote.core.net.PortState
 import io.github.rakiir.universalremote.protocols.common.safely
 
 /**
@@ -27,6 +30,13 @@ class GenericHttpDevice(
         }
         val result = http.request(endpoint, command.method, command.path, command.body, headers)
         if (result.isSuccess) CommandResult.Success else CommandResult.Failure("Device answered HTTP ${result.status}")
+    }
+
+    /** Only whether something listens there: any request could make the device do something. */
+    override suspend fun connect(): ConnectionResult = when (EndpointCheck().check(endpoint.address, endpoint.port)) {
+        PortState.OPEN -> ConnectionResult.Unverified
+        PortState.CLOSED -> ConnectionResult.Failed("The device answers, but not on port ${endpoint.port}")
+        PortState.SILENT -> ConnectionResult.Failed("Could not reach the device")
     }
 
     data class HttpCommand(val method: String, val path: String, val body: String?)

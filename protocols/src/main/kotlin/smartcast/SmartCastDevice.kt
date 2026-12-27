@@ -1,6 +1,7 @@
 package io.github.rakiir.universalremote.protocols.smartcast
 
 import io.github.rakiir.universalremote.core.CommandResult
+import io.github.rakiir.universalremote.core.ConnectionResult
 import io.github.rakiir.universalremote.core.RemoteDevice
 import io.github.rakiir.universalremote.core.net.LocalEndpoint
 import io.github.rakiir.universalremote.core.net.LocalHttpClient
@@ -8,6 +9,7 @@ import io.github.rakiir.universalremote.core.net.PinnedTrust
 import io.github.rakiir.universalremote.protocols.common.NotPairedException
 import io.github.rakiir.universalremote.protocols.common.TvCredential
 import io.github.rakiir.universalremote.protocols.common.TvRefusedException
+import io.github.rakiir.universalremote.protocols.common.connecting
 import io.github.rakiir.universalremote.protocols.common.div
 import io.github.rakiir.universalremote.protocols.common.items
 import io.github.rakiir.universalremote.protocols.common.parseObject
@@ -43,6 +45,8 @@ class SmartCastDevice(
         }
         CommandResult.Success
     }
+
+    override suspend fun connect(): ConnectionResult = connecting { call("GET", "/state/device/power_mode") }
 
     private suspend fun pressKey(codeset: Int, code: Int) {
         call("PUT", "/key_command/", buildJsonObject {

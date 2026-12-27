@@ -29,16 +29,19 @@ sealed interface Screen {
     data class Home(val tab: Tab) : Screen
     data class DeviceRemote(val deviceId: String) : Screen
     data class EditDevice(val deviceId: String? = null, val discovered: DiscoveredDevice? = null) : Screen
-    data class PairDevice(val deviceId: String) : Screen
-    data class PairBluetooth(val deviceId: String) : Screen
+    data class PairDevice(val deviceId: String, val connectionId: String) : Screen
+    data class PairBluetooth(val deviceId: String, val connectionId: String) : Screen
+    data class Connections(val deviceId: String) : Screen
+    /** Guided setup of a TV, or of another connection for the device [deviceId]. */
+    data class SetUpTv(val deviceId: String? = null) : Screen
     data object Discover : Screen
     data class EditRemote(val layoutId: String) : Screen
     data class EditActivity(val activityId: String) : Screen
 }
 
-/** Where to pair a device that speaks [protocolId]. */
-fun pairingScreen(deviceId: String, protocolId: String): Screen =
-    if (protocolId == Protocols.BLUETOOTH_HID) Screen.PairBluetooth(deviceId) else Screen.PairDevice(deviceId)
+/** Where to pair a connection that speaks [protocolId]. */
+fun pairingScreen(deviceId: String, connectionId: String, protocolId: String): Screen =
+    if (protocolId == Protocols.BLUETOOTH_HID) Screen.PairBluetooth(deviceId, connectionId) else Screen.PairDevice(deviceId, connectionId)
 
 /** Minimal back stack; the app has few screens, so no navigation library is needed. */
 class Navigator {
@@ -96,8 +99,10 @@ fun UniversalRemoteRoot(vm: AppViewModel) {
             }
             is Screen.DeviceRemote -> DeviceRemoteScreen(vm, nav, screen.deviceId, modifier)
             is Screen.EditDevice -> EditDeviceScreen(vm, nav, screen.deviceId, screen.discovered, modifier)
-            is Screen.PairDevice -> PairDeviceScreen(vm, nav, screen.deviceId, modifier)
-            is Screen.PairBluetooth -> PairBluetoothScreen(vm, nav, screen.deviceId, modifier)
+            is Screen.PairDevice -> PairDeviceScreen(vm, nav, screen.deviceId, screen.connectionId, modifier)
+            is Screen.PairBluetooth -> PairBluetoothScreen(vm, nav, screen.deviceId, screen.connectionId, modifier)
+            is Screen.Connections -> ConnectionsScreen(vm, nav, screen.deviceId, modifier)
+            is Screen.SetUpTv -> TvSetupScreen(vm, nav, screen.deviceId, modifier)
             is Screen.Discover -> DiscoverScreen(vm, nav, modifier)
             is Screen.EditRemote -> RemoteLayoutScreen(vm, nav, screen.layoutId, modifier)
             is Screen.EditActivity -> ActivityScreen(vm, nav, screen.activityId, modifier)
@@ -110,6 +115,8 @@ private fun titleOf(screen: Screen) = when (screen) {
     is Screen.DeviceRemote -> "Remote"
     is Screen.EditDevice -> if (screen.deviceId == null) "Add device" else "Edit device"
     is Screen.PairDevice, is Screen.PairBluetooth -> "Pair"
+    is Screen.Connections -> "Connections"
+    is Screen.SetUpTv -> if (screen.deviceId == null) "Set up a TV" else "Add a connection"
     Screen.Discover -> "Find devices"
     is Screen.EditRemote -> "Custom remote"
     is Screen.EditActivity -> "Activity"

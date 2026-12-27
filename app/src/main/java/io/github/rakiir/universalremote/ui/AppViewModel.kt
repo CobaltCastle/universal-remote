@@ -11,8 +11,15 @@ import io.github.rakiir.universalremote.UniversalRemoteApp
 import io.github.rakiir.universalremote.bluetooth.BluetoothHost
 import io.github.rakiir.universalremote.bluetooth.BluetoothReadiness
 import io.github.rakiir.universalremote.core.CommandResult
+import io.github.rakiir.universalremote.core.ConnectionResult
+import io.github.rakiir.universalremote.core.Rediscovery
 import io.github.rakiir.universalremote.core.backup.BackupDocument
 import io.github.rakiir.universalremote.core.backup.PasswordCrypto
+import io.github.rakiir.universalremote.core.bluetooth.BluetoothAddress
+import io.github.rakiir.universalremote.core.discovery.DeviceMatcher
+import io.github.rakiir.universalremote.core.discovery.FoundDevice
+import io.github.rakiir.universalremote.core.discovery.KnownDevice
+import io.github.rakiir.universalremote.core.net.LocalEndpoint
 import io.github.rakiir.universalremote.core.net.LocalNetworkPolicy
 import io.github.rakiir.universalremote.data.ActivityEntity
 import io.github.rakiir.universalremote.data.ActivityStepEntity
@@ -24,8 +31,9 @@ import io.github.rakiir.universalremote.data.UserSettings
 import io.github.rakiir.universalremote.diagnostics.AppLog
 import io.github.rakiir.universalremote.models.CommandStep
 import io.github.rakiir.universalremote.models.Device
-import io.github.rakiir.universalremote.models.DiscoveredDevice
+import io.github.rakiir.universalremote.models.DeviceIdentifier
 import io.github.rakiir.universalremote.models.RemoteCommand
+import io.github.rakiir.universalremote.models.SavedConnection
 import io.github.rakiir.universalremote.protocols.Protocols
 import io.github.rakiir.universalremote.protocols.bluetooth.BluetoothException
 import io.github.rakiir.universalremote.protocols.common.PairingResult
@@ -38,8 +46,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,13 +82,15 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     val messages: StateFlow<String?> = _messages.asStateFlow()
     fun messageShown() { _messages.value = null }
     private fun say(text: String) { _messages.value = text }
+    fun notify(text: String) = say(text)
 
     init {
         viewModelScope.launch {
             runCatching { c.catalog.ensureSeeded() }.onFailure { AppLog.w("Catalog could not be loaded", it) }
             if (!c.preferences.settings.first().demoDeviceCreated && c.database.devices().all().isEmpty()) {
                 c.devices.save(
-                    Device(UUID.randomUUID().toString(), "Demo TV", "tv", Protocols.DEMO, "demo", "demo-tv"),
+                    Device(UUID.randomUUID().toString(), "Demo TV", "tv", "demo", "demo-tv")
+                        .with(SavedConnection(UUID.randomUUID().toString(), Protocols.DEMO)),
                 )
             }
             c.preferences.setDemoDeviceCreated()
@@ -89,24 +101,84 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     fun device(id: String) = c.devices.device(id)
 
-    /** Catalog commands for the device's model followed by the user's own commands. */
-    fun commandsFor(device: Device): Flow<List<RemoteCommand>> = kotlinx.coroutines.flow.flow {
-        val setId = device.manufacturerId?.let { m -> device.modelId?.let { c.catalog.model(m, it) } }?.commandSetId
-        val catalogFlow = setId?.let { c.catalog.commands(it) } ?: flowOf(emptyList())
-        kotlinx.coroutines.flow.combine(catalogFlow, c.database.devices().observeCommands(device.id)) { cat, custom ->
-            cat.map { RemoteCommand(it.id, it.label, it.payload, custom = false) } +
-                custom.map { RemoteCommand(it.id, it.label, it.payload, custom = true) }
-        }.collect { emit(it) }
+    /** Catalog commands for the device's preferred connection, followed by the user's own commands. */
+    fun commandsFor(device: Device): Flow<List<RemoteCommand>> = flow {
+        val fromCatalog = device.preferred?.let { c.catalog.commands(device, it) }.orEmpty()
+        val protocols = device.connections.map { it.protocolId }
+        emitAll(c.database.devices().observeCommands(device.id).map { custom ->
+            fromCatalog.map { RemoteCommand(it.id, it.label, it.payload, custom = false) } +
+                custom.filter { it.protocolId == null || it.protocolId in protocols }.map { RemoteCommand(it.id, it.label, it.payload, custom = true) }
+        })
     }
 
-    /** Saves a device; [onSaved] receives its id and whether it has to be paired before it can be used. */
-    fun saveDevice(device: Device, credential: String?, onSaved: (String, Boolean) -> Unit) = viewModelScope.launch {
-        val problem = c.devices.save(device, credential)
-        if (problem != null) say(problem) else onSaved(device.id, c.devices.needsPairing(device))
+    /** Saves a device; [onSaved] receives whether [connection] has to be paired before it can be used. */
+    fun saveDevice(device: Device, connection: SavedConnection, credential: String?, onSaved: (Boolean) -> Unit) = viewModelScope.launch {
+        val problem = c.devices.save(device, credential?.let { mapOf(connection.id to it) }.orEmpty())
+        if (problem != null) { say(problem); return@launch }
+        val needsPairing = c.devices.needsPairing(connection)
+        onSaved(needsPairing)
+        if (!needsPairing) learnIdentity(device.id, connection.id)
     }
 
-    fun hasCredential(deviceId: String, onResult: (Boolean) -> Unit) =
-        viewModelScope.launch { onResult(c.credentials.has(deviceId)) }
+    fun rename(device: Device, onSaved: () -> Unit) = viewModelScope.launch {
+        val problem = c.devices.save(device)
+        if (problem != null) say(problem) else onSaved()
+    }
+
+    /** Asks a device that was just added who it is, so that it is recognised if its address changes. */
+    private suspend fun learnIdentity(deviceId: String, connectionId: String) {
+        val connection = c.devices.device(deviceId).first()?.connection(connectionId) ?: return
+        c.devices.identified(deviceId, identifiers(connection))
+    }
+
+    private suspend fun identifiers(connection: SavedConnection): Set<DeviceIdentifier> = withContext(Dispatchers.IO) {
+        val host = connection.host?.takeUnless(BluetoothAddress::isValid) ?: return@withContext emptySet()
+        val port = connection.port ?: return@withContext emptySet()
+        runCatching {
+            c.identity.identify(connection.protocolId, LocalEndpoint(LocalNetworkPolicy.requireLocal(host), port, connection.useTls), connection.descriptionLocation)
+        }.getOrNull()?.identifiers.orEmpty()
+    }
+
+    fun hasCredential(connectionId: String, onResult: (Boolean) -> Unit) =
+        viewModelScope.launch { onResult(c.credentials.has(connectionId)) }
+
+    // ---- Connections of a device ------------------------------------------
+
+    private val _checks = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** What the last check of each connection showed, by connection id. */
+    val checks: StateFlow<Map<String, String>> = _checks.asStateFlow()
+
+    fun prefer(device: Device, connectionId: String) = viewModelScope.launch { c.devices.prefer(device.id, connectionId) }
+
+    fun removeConnection(device: Device, connectionId: String) = viewModelScope.launch {
+        c.devices.removeConnection(device.id, connectionId)
+        say("Connection removed. ${device.name} was kept.")
+    }
+
+    /** Checks whether a connection works, without making the device do anything. */
+    fun check(device: Device, connection: SavedConnection) = viewModelScope.launch {
+        fun show(text: String) { _checks.value += connection.id to text }
+        show("Checking…")
+        when (val result = c.commands.connect(device, connection)) {
+            is ConnectionResult.Failed -> show(result.reason)
+            is ConnectionResult.NeedsPairing -> show(result.reason)
+            ConnectionResult.Unverified -> show("Ready. The app cannot tell from here whether ${device.name} reacts: try a button.")
+            ConnectionResult.Connected -> {
+                val all = c.catalog.commands(device, connection).size
+                val supported = c.commands.supportedCommands(device, connection).size
+                show("Connected. " + if (supported < all) "The device knows $supported of $all buttons." else "All $all buttons are available.")
+            }
+        }
+    }
+
+    /** Makes the device react visibly. [onSent] is called if the command left the phone. */
+    fun identify(device: Device, connection: SavedConnection, onSent: () -> Unit) = viewModelScope.launch {
+        val result = c.commands.identify(device, connection)
+        report(result)
+        if (result == CommandResult.Success) onSent()
+    }
+
+    fun confirmConnection(device: Device, connectionId: String) = viewModelScope.launch { c.devices.confirmed(device.id, connectionId) }
 
     fun toggleFavorite(device: Device) = viewModelScope.launch { c.devices.toggleFavorite(device) }
 
@@ -117,7 +189,8 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     fun addCustomCommand(deviceId: String, label: String, payload: String) = viewModelScope.launch {
         if (label.isBlank() || payload.isBlank()) { say("Enter a name and a command"); return@launch }
-        c.database.devices().upsertCommand(DeviceCommandEntity(UUID.randomUUID().toString(), deviceId, label.trim(), payload.trim()))
+        val protocolId = c.devices.device(deviceId).first()?.preferred?.protocolId
+        c.database.devices().upsertCommand(DeviceCommandEntity(UUID.randomUUID().toString(), deviceId, label.trim(), payload.trim(), protocolId))
     }
 
     fun deleteCustomCommand(id: String) = viewModelScope.launch { c.database.devices().deleteCommand(id) }
@@ -142,19 +215,19 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     private var codeRequest: PairingResult.PinRequired? = null
 
     /** [key] is the pre-shared key for TVs that use one. */
-    fun startPairing(device: Device, key: String? = null) = pair(device) {
-        val address = withContext(Dispatchers.IO) { LocalNetworkPolicy.requireLocal(device.host.orEmpty()) }
-        c.pairing.start(device.protocolId, address, key)
+    fun startPairing(device: Device, connection: SavedConnection, key: String? = null) = pair(device, connection) {
+        val address = withContext(Dispatchers.IO) { LocalNetworkPolicy.requireLocal(connection.host.orEmpty()) }
+        c.pairing.start(connection.protocolId, address, key)
     }
 
-    fun submitPairingCode(device: Device, code: String) {
+    fun submitPairingCode(device: Device, connection: SavedConnection, code: String) {
         val request = codeRequest ?: return
-        pair(device, keepRequest = true) {
+        pair(device, connection, keepRequest = true) {
             request.finish(code).also { if (it is PairingResult.Failed) request.cancel() }
         }
     }
 
-    private fun pair(device: Device, keepRequest: Boolean = false, step: suspend () -> PairingResult) {
+    private fun pair(device: Device, connection: SavedConnection, keepRequest: Boolean = false, step: suspend () -> PairingResult) {
         if (!keepRequest) cancelPairing()
         _pairing.value = PairingState.Working
         pairingJob = viewModelScope.launch {
@@ -163,14 +236,18 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PairingResult.Failed("Could not find ${device.host} on the local network")
+                PairingResult.Failed("Could not find ${connection.host} on the local network")
             }
             codeRequest = result as? PairingResult.PinRequired
             _pairing.value = when (result) {
                 is PairingResult.PinRequired -> PairingState.CodeNeeded
                 is PairingResult.Failed -> PairingState.Failed(result.reason)
                 is PairingResult.Paired -> {
-                    c.devices.paired(device.id, result.endpoint.port, result.endpoint.useTls, result.credential.encode())
+                    // Approved on the TV itself, so whatever answers there now is this TV.
+                    val told = identifiers(connection.copy(port = result.endpoint.port, useTls = result.endpoint.useTls))
+                    c.devices.paired(
+                        device.id, connection.id, result.endpoint.port, result.endpoint.useTls, result.credential.encode(), result.identifiers + told,
+                    )
                     PairingState.Done
                 }
             }
@@ -208,13 +285,13 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     /** Connects to the paired device the user picked and remembers it for [device]. */
-    fun chooseBluetoothHost(device: Device, address: String) {
+    fun chooseBluetoothHost(device: Device, connection: SavedConnection, address: String) {
         cancelPairing()
         _pairing.value = PairingState.Working
         pairingJob = viewModelScope.launch {
             _pairing.value = try {
                 c.bluetooth.connect(address)
-                c.devices.bluetoothPaired(device.id, address)
+                c.devices.bluetoothPaired(device.id, connection.id, address)
                 PairingState.Done
             } catch (e: BluetoothException) {
                 PairingState.Failed(e.message.orEmpty())
@@ -224,10 +301,16 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     // ---- Discovery ------------------------------------------------------
 
-    private val _discovered = MutableStateFlow<List<DiscoveredDevice>>(emptyList())
-    val discovered: StateFlow<List<DiscoveredDevice>> = _discovered.asStateFlow()
+    /** A device a search found. [known] says whether it is one the user already has. */
+    data class Discovered(val found: FoundDevice, val known: KnownDevice)
+
+    private val _discovered = MutableStateFlow<List<Discovered>>(emptyList())
+    val discovered: StateFlow<List<Discovered>> = _discovered.asStateFlow()
     private val _discovering = MutableStateFlow(false)
     val discovering: StateFlow<Boolean> = _discovering.asStateFlow()
+    private val _discoveryProblem = MutableStateFlow<String?>(null)
+    /** Why the phone could not search at all, for example because the system blocks the local network. */
+    val discoveryProblem: StateFlow<String?> = _discoveryProblem.asStateFlow()
     private var discoveryJob: Job? = null
 
     fun isOnLocalNetwork() = c.nsd.isOnLocalNetwork()
@@ -235,18 +318,37 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun startDiscovery() {
         discoveryJob?.cancel()
         _discovered.value = emptyList()
+        _discoveryProblem.value = null
         discoveryJob = viewModelScope.launch {
             _discovering.value = true
             try {
-                c.discovery.discover(c.catalog.protocolDefinitions()).collect { found ->
-                    if (_discovered.value.none { it.key == found.key }) _discovered.value = _discovered.value + found
+                c.finder.devices(c.catalog.televisions()).collect { search ->
+                    val saved = c.devices.devices.first()
+                    _discovered.value = search.found.map { Discovered(it, DeviceMatcher.match(it, saved, search.found)) }
+                    _discoveryProblem.value = search.problem
                 }
-            } catch (e: Exception) {
-                AppLog.w("Discovery stopped", e)
+                followMovedDevices()
             } finally {
                 _discovering.value = false
             }
         }
+    }
+
+    /** Devices that proved to be ones the user has are updated once the search is complete, when a second claim would have shown. */
+    private suspend fun followMovedDevices() {
+        val moved = _discovered.value.mapNotNull { (found, known) ->
+            (known as? KnownDevice.Confirmed)?.deviceId?.takeIf { c.devices.rediscovered(it, found) == Rediscovery.MOVED }
+        }
+        val names = c.devices.devices.first().filter { it.id in moved }.map { it.name }
+        if (names.isNotEmpty()) say("Address updated: ${names.joinToString()}")
+    }
+
+    /** The user says that a found device is one they have. */
+    fun confirmSame(deviceId: String, found: FoundDevice, onDone: (Device) -> Unit) = viewModelScope.launch {
+        val problem = c.devices.confirmSame(deviceId, found)
+        if (problem != null) { say(problem); return@launch }
+        _discovered.value = _discovered.value.map { if (it.found == found) it.copy(known = KnownDevice.Confirmed(deviceId)) else it }
+        c.devices.device(deviceId).first()?.let(onDone)
     }
 
     fun stopDiscovery() { discoveryJob?.cancel() }
@@ -307,6 +409,16 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     // ---- Settings, backup and restore -----------------------------------
+
+    private val _catalogVersion = MutableStateFlow<Int?>(null)
+    val catalogVersion: StateFlow<Int?> = _catalogVersion.asStateFlow()
+    fun loadCatalogVersion() = viewModelScope.launch { _catalogVersion.value = c.catalog.catalog().catalogVersion }
+
+    fun importCatalog(uri: Uri) = viewModelScope.launch {
+        runCatching { c.catalog.import(uri) }
+            .onSuccess { _catalogVersion.value = it; say("Device database updated to version $it") }
+            .onFailure { AppLog.w("Catalog import failed", it); say("Not imported: ${it.message?.lineSequence()?.first()}") }
+    }
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { c.preferences.setThemeMode(mode) }
     fun setHaptics(on: Boolean) = viewModelScope.launch { c.preferences.setHapticFeedback(on) }

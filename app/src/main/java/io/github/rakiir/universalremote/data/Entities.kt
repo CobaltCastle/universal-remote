@@ -7,8 +7,11 @@ import androidx.room.PrimaryKey
 
 // ---- User configuration -------------------------------------------------
 // Ids are random UUID strings so backups from several phones can be merged.
+// A device is one physical TV or appliance. How to reach it is kept apart, in
+// device_connections, and each connection has its own credential.
 // Foreign keys are chosen so that deleting a device only removes what belongs
-// to it (its own commands and credential). Remotes and activities that merely
+// to it (its connections with their credentials, its own commands), and
+// deleting a connection leaves the device alone. Remotes and activities that merely
 // reference the device keep existing; the reference becomes null and the UI
 // shows the button or step as "device missing".
 
@@ -17,19 +20,45 @@ data class DeviceEntity(
     @PrimaryKey val id: String,
     val name: String,
     val categoryId: String,
-    val protocolId: String,
     val manufacturerId: String? = null,
     val modelId: String? = null,
+    val familyId: String? = null,
+    val modelNumber: String? = null,
+    val favorite: Boolean = false,
+    val preferredConnectionId: String? = null,
+    val createdAtEpochMillis: Long = System.currentTimeMillis(),
+)
+
+@Entity(
+    tableName = "device_connections",
+    foreignKeys = [ForeignKey(DeviceEntity::class, ["id"], ["deviceId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("deviceId")],
+)
+data class DeviceConnectionEntity(
+    @PrimaryKey val id: String,
+    val deviceId: String,
+    val position: Int,
+    val protocolId: String,
     val host: String? = null,
     val port: Int? = null,
     val useTls: Boolean = false,
-    val favorite: Boolean = false,
+    val commandSetId: String? = null,
+    val irProfileId: String? = null,
+    val confirmedAtEpochMillis: Long? = null,
     /** Locally cached metadata from discovery; never sent anywhere. */
+    val descriptionLocation: String? = null,
     val discoveredName: String? = null,
     val discoveredModel: String? = null,
     val lastSeenAtEpochMillis: Long? = null,
-    val createdAtEpochMillis: Long = System.currentTimeMillis(),
 )
+
+/** What a physical device is recognised by, such as its serial number. Never sent anywhere. */
+@Entity(
+    tableName = "device_identifiers",
+    primaryKeys = ["deviceId", "kind", "value"],
+    foreignKeys = [ForeignKey(DeviceEntity::class, ["id"], ["deviceId"], onDelete = ForeignKey.CASCADE)],
+)
+data class DeviceIdentifierEntity(val deviceId: String, val kind: String, val value: String)
 
 @Entity(
     tableName = "device_commands",
@@ -41,6 +70,8 @@ data class DeviceCommandEntity(
     val deviceId: String,
     val label: String,
     val payload: String,
+    /** The protocol [payload] is written for, because a device can have connections of several. */
+    val protocolId: String? = null,
 )
 
 @Entity(
@@ -98,19 +129,19 @@ data class ActivityStepEntity(
     val delayMillis: Long = 0,
 )
 
-/** A device secret encrypted with a non-exportable Android Keystore key. */
+/** The secret of one connection, encrypted with a non-exportable Android Keystore key. */
 @Entity(
     tableName = "credentials",
-    foreignKeys = [ForeignKey(DeviceEntity::class, ["id"], ["deviceId"], onDelete = ForeignKey.CASCADE)],
+    foreignKeys = [ForeignKey(DeviceConnectionEntity::class, ["id"], ["connectionId"], onDelete = ForeignKey.CASCADE)],
 )
 data class CredentialEntity(
-    @PrimaryKey val deviceId: String,
+    @PrimaryKey val connectionId: String,
     val iv: ByteArray,
     val ciphertext: ByteArray,
 ) {
-    override fun equals(other: Any?) = other is CredentialEntity && other.deviceId == deviceId &&
+    override fun equals(other: Any?) = other is CredentialEntity && other.connectionId == connectionId &&
         other.iv.contentEquals(iv) && other.ciphertext.contentEquals(ciphertext)
-    override fun hashCode() = deviceId.hashCode()
+    override fun hashCode() = connectionId.hashCode()
 }
 
 // ---- Bundled catalog (rebuilt from assets/catalog/catalog.json) ----------

@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,11 @@ fun SettingsScreen(vm: AppViewModel, modifier: Modifier) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.readImport(uri)
     }
+    val catalogLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importCatalog(uri)
+    }
+    val catalogVersion by vm.catalogVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.loadCatalogVersion() }
     val diagnosticsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) vm.exportDiagnostics(uri, context.contentResolver)
     }
@@ -87,10 +93,21 @@ fun SettingsScreen(vm: AppViewModel, modifier: Modifier) {
         }
         HorizontalDivider()
 
+        Text("Device database", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Version ${catalogVersion ?: "…"} of the list of TVs, protocols and infrared codes. It comes with the app and is never downloaded. " +
+                "You can import a newer one from a file.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { catalogLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+            Text("Import device database")
+        }
+        HorizontalDivider()
+
         Text("Privacy", style = MaterialTheme.typography.titleMedium)
         Text(
             "No account, no ads, no analytics, no tracking and no cloud. The app only talks directly to devices on " +
-                "your local network or paired over Bluetooth, and refuses any internet address. Diagnostics stay on this phone unless you save them.",
+                "your local network or paired over Bluetooth, or sends infrared signals, and refuses any internet address. Diagnostics stay on this phone unless you save them.",
             style = MaterialTheme.typography.bodySmall,
         )
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { diagnosticsLauncher.launch("universal-remote-diagnostics-$stamp.txt") }) {
