@@ -18,7 +18,8 @@ A pull request cannot be merged if it:
    permission table and in `scripts/privacy_policy.json`.
 6. Logs passwords, tokens, credentials or other secrets.
 7. Adds proprietary or copyrighted device databases or IR codes without a
-   license that allows redistribution under GPL-3.0-or-later.
+   license that allows redistribution under the project's
+   [Personal Use, Non-Commercial License](LICENSE).
 
 CI enforces most of these automatically (see the README's "Privacy verification").
 
@@ -58,8 +59,9 @@ run `./gradlew :protocols:test` (the catalog is validated by `CatalogTest`). See
 Prefer the Android platform or the Kotlin standard library. If a library is
 really needed:
 
-1. Check its license is GPL-3.0 compatible and that it makes no network calls
-   of its own.
+1. Check its license allows use in this project under its non-commercial
+   license (permissive licenses such as Apache-2.0 or MIT do, the GPL does
+   not) and that it makes no network calls of its own.
 2. Add it to `gradle/libs.versions.toml`.
 3. Add its group to `allowed_dependency_groups` in `scripts/privacy_policy.json`
    and document it in `THIRD_PARTY_LICENSES.md`.
@@ -78,5 +80,5 @@ still import.
 Kotlin official code style. Keep user-facing text plain and honest about what
 the app does with the network.
 
-By contributing you agree that your contribution is licensed under
-GPL-3.0-or-later and that you follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+By contributing you agree that your contribution is licensed under the
+[Personal Use, Non-Commercial License](LICENSE) and that you follow the [Code of Conduct](CODE_OF_CONDUCT.md).
