@@ -1,7 +1,8 @@
 # Third-party licenses
 
-Universal Remote is licensed under GPL-3.0-or-later. It ships only the
-libraries below, all under licenses compatible with GPL-3.0. Every runtime
+Universal Remote is licensed under the [Personal Use, Non-Commercial License](LICENSE).
+That license covers this project's own code. The libraries below are the only
+ones it ships, and each stays under its own license. Every runtime
 dependency must be listed here before it is added; `scripts/verify_privacy.py`
 fails CI for runtime dependency groups that have not been reviewed
 (`allowed_dependency_groups` in `scripts/privacy_policy.json`).
@@ -54,9 +55,9 @@ used and are blocked by the privacy checks.
 | Vizio SmartCast paths and key codes | pyvizio (GPL-3.0-only) and vizaio (MIT) | Interoperability identifiers (facts); no code copied |
 | Android TV remote and pairing messages, Android key codes | Android Open Source Project (Apache-2.0) and public protocol descriptions | Interoperability identifiers (facts); no code copied |
 | Hisense VIDAA topics and key names | Public Home Assistant community descriptions | Interoperability identifiers (facts); no code, certificates or keys copied |
-| Device categories, manufacturer and model names | Written for this project | GPL-3.0-or-later; trademarks belong to their owners and are used only to identify compatible devices |
+| Device categories, manufacturer and model names | Written for this project | Personal Use, Non-Commercial License; trademarks belong to their owners and are used only to identify compatible devices |
 | `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1 | CC BY 4.0 |
-| `LICENSE` | GNU GPL v3 text from the SPDX license list | Verbatim copying permitted |
+| `LICENSE` | Written by the project owner | This project's own license |
 
 No proprietary device databases, IR code sets or copyrighted remote
 definitions are included. IR codes will only be added from sources whose

@@ -98,7 +98,7 @@ fun SettingsScreen(vm: AppViewModel, modifier: Modifier) {
         }
         HorizontalDivider()
         Text(
-            "Universal Remote ${BuildConfig.VERSION_NAME} · Free software under GPL-3.0-or-later. " +
+            "Universal Remote ${BuildConfig.VERSION_NAME} · Free for personal, non-commercial use. " +
                 "Source code: github.com/Rakiir/universal-remote",
             style = MaterialTheme.typography.bodySmall,
         )

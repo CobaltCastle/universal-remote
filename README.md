@@ -4,13 +4,13 @@ A universal remote application for Android. No ads, bloatware, spyware, or credi
 
 **[⬇ Download the latest APK](https://github.com/Rakiir/universal-remote/releases/latest/download/universal-remote.apk)** · [All releases](https://github.com/Rakiir/universal-remote/releases/latest) · [Checksums](https://github.com/Rakiir/universal-remote/releases/latest/download/SHA256SUMS)
 
-Universal Remote is free and open-source software (GPL-3.0-or-later). You install it, it works. There is nothing to sign up for and nothing to connect to except the devices in your home.
+Universal Remote is free of charge for personal, non-commercial use, and its source code is public ([Personal Use, Non-Commercial License](LICENSE)). You install it, it works. There is nothing to sign up for and nothing to connect to except the devices in your home.
 
 - **No account**, no registration, no API keys, no personal information.
 - **No ads, no tracking, no analytics, no telemetry**, no crash reporting that leaves the phone.
 - **No cloud.** All data lives in an on-device database. There is no backend server.
 - **No internet required.** The app only talks directly to devices on your local network or paired over Bluetooth, and refuses any internet address in code, not just in a policy.
-- **No Google Play Services.** Works on de-Googled phones and installs from GitHub Releases or (soon) F-Droid.
+- **No Google Play Services.** Works on de-Googled phones and installs from GitHub Releases.
 - **You own your data.** Export everything to a JSON file you choose, import it anywhere.
 
 Privacy is enforced by the architecture and checked automatically on every build; see [Privacy verification](#privacy-verification).
@@ -117,7 +117,7 @@ Release APKs are built so that anyone can rebuild them from the tagged source an
 - Every dependency version is pinned in `gradle/libs.versions.toml` and every resolved configuration is locked in `gradle.lockfile` files. CI fails if a lockfile is stale.
 - Only Maven Central and Google's Maven repository are allowed (`settings.gradle.kts`).
 - Archives are built without file timestamps and with a stable file order.
-- No VCS info and no Google-encrypted dependency metadata are embedded in the APK (`vcsInfo.include = false`, `dependenciesInfo { includeInApk = false }`), which is also what F-Droid requires.
+- No VCS info and no Google-encrypted dependency metadata are embedded in the APK (`vcsInfo.include = false`, `dependenciesInfo { includeInApk = false }`).
 - Builds use a fixed JDK (Temurin 17) and the build cache is disabled for releases.
 - CI builds the release APK twice from two different directories and fails if the two files differ.
 
@@ -165,4 +165,4 @@ Run the privacy checks locally with `python3 scripts/verify_privacy.py`.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
 
-Universal Remote is licensed under the [GNU General Public License v3.0 or later](LICENSE). You may use, study, change and share it; derived versions must stay free software.
+Universal Remote is licensed under the [Personal Use, Non-Commercial License](LICENSE). You may use, change and share it, including modified versions, for personal, non-commercial purposes and free of charge. Selling it, monetizing it or using it in a business needs written permission from the copyright holder. The license file has the full terms.
