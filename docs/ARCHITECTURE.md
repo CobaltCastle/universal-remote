@@ -15,27 +15,32 @@ is a property of the code, not of a policy document.
 ## Modules
 
 ```
-models/     Pure Kotlin/JVM data: Device, RemoteCommand, DeviceCapabilities,
-            DiscoveredDevice, and the catalog model with its validating parser
+models/     Pure Kotlin/JVM data: Device with its connections and identifiers,
+            RemoteCommand, DeviceCapabilities, DiscoveredDevice, and the catalog model
+            with its validating parser and TelevisionDatabase lookups
 core/       Pure Kotlin/JVM. No Android dependency, testable anywhere.
             DeviceManager     add, validate, pair and delete devices
             DeviceDiscovery   SSDP and mDNS search matched against the catalog
             CommandManager    sends commands and runs activities
-            RemoteDevice      the interface every protocol implements
+            RemoteDevice      RemoteDriver, the interface every protocol implements
+            IdentityGuard     checks that an address still belongs to the saved device
+            setup/      TvFinder, ConnectionAdvisor, IrCodeTester and TvSetup, which joins them
+            ir/         the infrared transmitter interface
             net/        LocalNetworkPolicy, HTTP, TLS and WebSocket clients, Wake-on-LAN
-            discovery/  SSDP request/response handling, UPnP description parsing
+            discovery/  SSDP handling, UPnP description parsing, DeviceMatcher
             backup/     Versioned backup format, PBKDF2 + AES-GCM password encryption
             log/        Secret redaction
 protocols/  Pure Kotlin/JVM. One folder per protocol: androidtv, bluetooth, bravia,
-            generic, roku, samsung, smartcast, vidaa, webos. ProtocolRegistry creates
+            generic, infrared, roku, samsung, smartcast, vidaa, webos. ProtocolRegistry creates
             devices, TvPairing pairs them.
 app/        Android application
             data/       Room database, DAOs, DataStore preferences, catalog seeding
             security/   Android Keystore credential store
             discovery/  NsdManager (mDNS) on the device
             bluetooth/  acts as a Bluetooth remote through Android's HID device profile
+            infrared/   the phone's transmitter through ConsumerIrManager
             backup/     Export/import through the Storage Access Framework
-            ui/         Compose screens: DeviceSelection, RemoteControl, Settings, ...
+            ui/         Compose screens: TvSetupScreen, DeviceSelection, RemoteControl, ...
 ```
 
 Modules depend on each other in one direction: `models` <- `core` <-
@@ -45,16 +50,75 @@ a `RemoteDeviceFactory`. The screens stay in `app` because Compose needs Android
 Device **definitions** (`app/src/main/assets/catalog/catalog.json`) are data;
 **protocols** (`protocols/`) are code. Adding a model is a JSON change.
 
+## Models, devices and connections
+
+Three things are kept apart:
+
+- A **device model** (catalog) says what a kind of TV can do. It is shared and never changed by the user.
+- A **device** (`Device`) is one physical unit the user owns, with a random id made by the app.
+- A **connection** (`SavedConnection`) is one way to reach that unit. A device can have several, each with its own id, address and credential. One is preferred.
+
+Name, maker, model and address never identify a device. `DeviceIdentifier` holds
+what does: maker's id, serial number, UPnP name (UDN) and MAC address.
+`DeviceMatcher` compares them:
+
+| Result | When | What happens |
+| --- | --- | --- |
+| Same | A stable identifier is equal, and none contradicts it | Marked as configured; a changed address is updated |
+| Different | Both have a serial number or maker's id, and they differ | Always a separate device, even at the same address |
+| Unknown | Anything else | The user is asked. Nothing is merged |
+
+### Rules for credentials
+
+- A credential belongs to one connection of one device. It is dropped when the
+  protocol changes, or when the address changes and the device there does not
+  prove to be the same one.
+- Before a command or credential goes to a network device with known identifiers,
+  `IdentityGuard` asks the device who it is, without sending a credential. If it
+  is another device, nothing is sent. The answer is remembered for 10 minutes.
+- If the device cannot say who it is, and its address has not changed, the saved
+  connection is still used. Many TVs have no such answer, and refusing would make
+  them unusable. TLS connections are protected by the pinned key in any case.
+- Moving a credential that travels unencrypted (Sony's key over HTTP, for example)
+  to a new address always needs the user's confirmation. An identifier announced
+  on the network can be copied by an attacker, so it is not enough on its own.
+- When the user says that two entries are the same device but no identifier proves
+  it, the address is updated and the TV has to be paired again.
+
+Deleting a connection keeps the device. `IdenticalDevicesTest` covers these rules.
+
+## Setting up a TV
+
+`TvSetup` (core) runs the workflow; `SetupViewModel` and `TvSetupScreen` only show it.
+
+1. `TelevisionDatabase` searches makers, families and model numbers, and returns the
+   compatible protocols and infrared profiles, each with how sure the entry is.
+2. `TvFinder` searches with SSDP and mDNS and groups the answers into physical TVs.
+   An address typed by the user is checked on the known control ports of that one host.
+   There is no way to scan an address range.
+3. `ConnectionAdvisor` turns the findings and the phone's abilities into one of four
+   outcomes (network, infrared, both, neither), with reasons and next steps.
+4. The device is saved with the chosen connection, paired if needed, and tested.
+   `IrCodeTester` goes through the infrared profiles, starting with the best supported,
+   and only sends `HARMLESS_COMMANDS` (volume up, mute, input).
+5. The connection is marked as confirmed only after the user saw the TV react.
+
+The UI and `CommandManager` know only `RemoteDriver` (`connect`, `disconnect`,
+`sendCommand`, `getCapabilities`), never a brand. Every part takes interfaces, so
+`TvSetupTest` runs the whole workflow with fake TVs and a fake transmitter.
+
 ## Storage (all on the device)
 
 | What | Where |
 | --- | --- |
-| Devices, connection settings, manufacturer/model, cached discovery metadata | Room table `devices` |
+| Devices with manufacturer, family and model | Room table `devices` |
+| Connections: protocol, address, infrared profile, cached discovery metadata | `device_connections` |
+| Serial numbers and other identifiers a device is recognised by | `device_identifiers` |
 | User-defined commands | `device_commands` |
 | Custom remote layouts and buttons | `remote_layouts`, `remote_buttons` |
 | Activities (macros) and their steps | `activities`, `activity_steps` |
 | Favorites | `favorite` column on devices, remotes and activities |
-| Device credentials | `credentials`, AES-256-GCM ciphertext; the key is a non-exportable Android Keystore key |
+| Credentials, one per connection | `credentials`, AES-256-GCM ciphertext; the key is a non-exportable Android Keystore key |
 | Bundled manufacturer, model, protocol and command metadata | `catalog_*` tables, loaded from the APK's `catalog.json` |
 | Preferences (theme, haptics, catalog version) | Jetpack DataStore |
 
@@ -65,14 +129,17 @@ network-free **Demo TV** is added so the app is usable immediately.
 
 ### Deletion and update rules
 
-- Deleting a device cascades only to what it owns: its custom commands and
-  its credential. Remote buttons, remote layouts and activity steps that
+- Deleting a device cascades only to what it owns: its connections, identifiers,
+  custom commands and credentials. Remote buttons, remote layouts and activity steps that
   reference it are kept, with the reference set to `NULL`; the UI shows them as
   "device missing".
 - All writes use `@Upsert` (update in place). `REPLACE` is never used because
   it deletes and re-inserts rows, which would fire `ON DELETE` actions.
 - Catalog tables have no foreign keys from user tables, so replacing the
   catalog on update can never remove user configuration.
+
+Version 1 of the database had one connection per device. `MIGRATION_1_2` moves it
+to `device_connections` under the device's id, so existing pairings keep working.
 
 These rules are covered by `OfflinePersistenceTest`.
 
@@ -82,6 +149,7 @@ Allowed:
 
 - SSDP M-SEARCH to `239.255.255.250:1900` and the unicast replies.
 - mDNS/DNS-SD through Android's `NsdManager`.
+- A connection check on the known control ports of an address the user typed.
 - HTTP, WebSocket, MQTT and Android TV remote connections, with TLS where the
   device offers it, to configured devices on the local network.
 - A Wake-on-LAN broadcast on the local network when the user turns on a paired TV.
@@ -101,8 +169,8 @@ Enforced in code by `LocalNetworkPolicy`:
 - SSDP replies are ignored unless the sender is local and the `LOCATION` URL
   points back at the sender.
 
-There is no background networking: discovery runs only while the Find
-devices screen is open, and commands are sent only when the user presses a
+There is no background networking: discovery runs only while the setup or
+Find devices screen is searching, and commands are sent only when the user presses a
 button or runs an activity. There are no update checks, remote configs or
 downloads of device definitions.
 
@@ -130,6 +198,18 @@ without a radio; `app/bluetooth` implements its `BluetoothLink`.
 - The registration ends when the app leaves the screen (`MainActivity.onStop`;
   Android enforces it too), so the phone is never a remote in the background.
 - Bluetooth addresses are not logged.
+
+## Infrared
+
+`protocols/infrared` encodes NEC, NEC extended, Samsung32, Sony SIRC (12, 15 and 20
+bit), RC-5, RC-6, Sharp, Panasonic and RCA, plus raw timings, into a carrier frequency
+and a list of pulses, and can decode them again for the tests. `app/infrared` passes
+them to Android's `ConsumerIrManager`. The app checks for a transmitter and for the
+supported carrier range before it offers a profile.
+
+Infrared carries no address and no answer. It cannot pick one of two identical TVs
+in a room, so the app warns about that, and a sent command is reported as sent, not
+as received.
 
 ## Privacy controls
 

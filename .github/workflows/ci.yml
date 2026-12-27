@@ -31,8 +31,8 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
 
-      - name: Unit tests (core and protocols, against simulated TVs on this machine)
-        run: ./gradlew :core:test :protocols:test
+      - name: Unit tests (models, core and protocols, against simulated TVs on this machine)
+        run: ./gradlew :models:test :core:test :protocols:test
 
       - name: Android unit tests, lint, debug and release builds
         run: ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
@@ -42,6 +42,7 @@ jobs:
         with:
           name: reports
           path: |
+            models/build/reports
             core/build/reports
             protocols/build/reports
             app/build/reports

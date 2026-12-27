@@ -9,7 +9,7 @@ Universal Remote is free of charge for personal, non-commercial use, and its sou
 - **No account**, no registration, no API keys, no personal information.
 - **No ads, no tracking, no analytics, no telemetry**, no crash reporting that leaves the phone.
 - **No cloud.** All data lives in an on-device database. There is no backend server.
-- **No internet required.** The app only talks directly to devices on your local network or paired over Bluetooth, and refuses any internet address in code, not just in a policy.
+- **No internet required.** The app only talks directly to devices on your local network, by infrared or paired over Bluetooth, and refuses any internet address in code, not just in a policy.
 - **No Google Play Services.** Works on de-Googled phones and installs from GitHub Releases.
 - **You own your data.** Export everything to a JSON file you choose, import it anywhere.
 
@@ -20,12 +20,30 @@ Privacy is enforced by the architecture and checked automatically on every build
 | Feature | Details |
 | --- | --- |
 | Supported devices | Samsung, LG, Sony, Vizio, Roku, Android TV / Google TV and Hisense VIDAA TVs over Wi-Fi (see [Supported TVs](#supported-tvs)); Fire TV and other TVs and boxes that accept a [Bluetooth remote](#bluetooth); any device with a simple local HTTP API (your own commands); a built-in Demo TV that needs no network |
-| Discovery | SSDP/UPnP and mDNS/DNS-SD on your Wi-Fi only, while the Find devices screen is open |
+| Guided TV setup | Pick the maker, then the model (or skip it), let the app look for the TV, and test it. The app explains whether Wi-Fi, infrared, both or neither will work, and what to do next. See [Setting up a TV](#setting-up-a-tv) |
+| Infrared | On phones with an infrared transmitter: code sets for Samsung, LG, Sony and many other brands, tested step by step with buttons that do no harm |
+| Several connections | One TV can have Wi-Fi, Bluetooth and infrared at once. Choose the preferred one; each keeps its own pairing |
+| Identical TVs | Two TVs of the same model stay separate devices. The app recognises them by serial number or similar, not by name or address, and asks when it cannot tell |
+| Discovery | SSDP/UPnP and mDNS/DNS-SD on your Wi-Fi only, while the setup or Find devices screen is searching |
 | Manual setup | Add any device by IP address or local host name (`*.local`, `*.lan`, `*.home.arpa`) |
 | Custom remotes | Build button grids mixing commands from several devices |
 | Activities | Run a sequence of commands with delays, e.g. "TV on, amp on, HDMI 1" |
 | Favorites | Star devices, remotes and activities to keep them on top |
 | Backup | Versioned JSON export/import via the system file picker; credentials only if you opt in, encrypted with your password |
+| Database updates | The TV database is part of the app. A newer database file can be imported in Settings; nothing is ever downloaded automatically |
+
+## Setting up a TV
+
+Choose **Set up a TV** on the devices screen.
+
+1. **Maker.** Search the list. Makers without their own Wi-Fi control are listed too, because infrared, Bluetooth, Roku or Android TV may still work.
+2. **Model.** Search for the model number, or type it from the label on the back of the TV. If you don't know it, choose a family or continue without one.
+3. **Find it.** Allow the app to look on your Wi-Fi, and pick your TV. TVs you already set up are marked. If it isn't found, enter its IP address; only that one address is contacted.
+4. **Connect and test.** Pair if the TV asks for it, then try the volume or mute button and say whether the TV reacted.
+
+With infrared, the app sends one harmless button (volume, mute or input) from each code set until you see a reaction. It never tries the power button. TVs of the same brand in the same room usually all react to infrared, so the app warns you if you have two.
+
+If nothing works, the last page says why and what you can still try.
 
 ## Supported TVs
 
@@ -64,7 +82,17 @@ Known limits:
 - Android only allows this while the app is on the screen, and with one TV at a time. The first button press after opening the app takes a moment to connect.
 - It has not been tried with many real TVs yet. Reports are welcome.
 
-Infrared is not implemented yet; the permission for it is deliberately not requested until it is.
+### Infrared
+
+Infrared needs a phone with a built-in transmitter, which few phones have. The app tells you if yours has none. Point the phone at the TV; infrared gives no feedback, so the app cannot tell whether a command arrived.
+
+| Code sets | Where they come from |
+| --- | --- |
+| Samsung, LG, Vizio, Sony, Philips, Sharp, TCL, Panasonic, Roku TVs made by TCL | Published by people who read them from working remotes |
+| Hisense | The maker's document for its commercial displays; home TVs may differ |
+| Toshiba, and Roku TVs of other brands | A guess from related TVs. The app marks these as unverified |
+
+The encodings are checked by tests, but the codes have not been tried on real TVs by this project yet. Reports are welcome.
 
 ## Permissions
 
@@ -72,8 +100,9 @@ The app requests the minimum. The release build fails if the merged manifest gai
 
 | Permission | Why it exists | When it is used |
 | --- | --- | --- |
-| `android.permission.INTERNET` | Android requires it for **any** socket, including connections to a TV on your own Wi-Fi. It is used exclusively for direct local-device communication: `LocalNetworkPolicy` rejects every destination that is not a private, link-local or loopback address before a socket is opened, redirects are never followed, and host names are only resolved if they are local names. | When you press a button, run an activity, or open Find devices |
-| `android.permission.ACCESS_NETWORK_STATE` | Lets the Find devices screen tell you that you are not on Wi-Fi or Ethernet, instead of silently finding nothing. | Only when Find devices is opened |
+| `android.permission.INTERNET` | Android requires it for **any** socket, including connections to a TV on your own Wi-Fi. It is used exclusively for direct local-device communication: `LocalNetworkPolicy` rejects every destination that is not a private, link-local or loopback address before a socket is opened, redirects are never followed, and host names are only resolved if they are local names. | When you press a button, run an activity, set up a TV, or open Find devices |
+| `android.permission.ACCESS_NETWORK_STATE` | Lets the setup and Find devices screens tell you that you are not on Wi-Fi or Ethernet, instead of silently finding nothing. | Only when the app looks for devices |
+| `android.permission.TRANSMIT_IR` | Lets the app use the phone's infrared transmitter. Android grants it without asking, and it gives access to nothing else. | When you test or press a button of an infrared connection |
 | `android.permission.BLUETOOTH_CONNECT` | Android 12 and newer: connect to the TV you paired and send it button presses. Android shows this as "Nearby devices". | Asked for only when you pair a Bluetooth device; used while you pair or control one |
 | `android.permission.BLUETOOTH_ADVERTISE` | Android 12 and newer: let the TV find this phone during pairing. Also part of "Nearby devices". | Only when you tap *Make visible*, for 2 minutes |
 | `android.permission.BLUETOOTH`, `android.permission.BLUETOOTH_ADMIN` | The older equivalents, which Android 9 to 11 demand from an app that acts as a Bluetooth remote. Limited to those versions with `maxSdkVersion="30"`. | Same as above |
@@ -81,7 +110,7 @@ The app requests the minimum. The release build fails if the merged manifest gai
 
 Permissions the app explicitly **does not** have, and actively strips if a library tries to add them: advertising ID (`AD_ID`, Ad Services), Bluetooth scanning (`BLUETOOTH_SCAN`; the TV looks for the phone, never the other way round), location, phone state, wake lock, boot receiver, foreground service. No storage permission is needed either, because backups use the Storage Access Framework.
 
-Planned, only when the matching feature ships: `TRANSMIT_IR` (phones with an IR blaster), and `NEARBY_WIFI_DEVICES`/local-network access if a future Android version requires it for local discovery.
+Newer Android versions can also restrict access to the local network itself. If Android blocks it, the app says so instead of reporting an empty network. The app will only add a permission for this once the Android version it targets requires one.
 
 ## Install
 
@@ -102,7 +131,7 @@ Requirements: JDK 17 and the Android SDK (platform 36). Everything else is fetch
 ```sh
 git clone https://github.com/Rakiir/universal-remote.git
 cd universal-remote
-./gradlew :core:test :protocols:test  # pure-Kotlin tests, no Android SDK needed
+./gradlew :models:test :core:test :protocols:test  # pure-Kotlin tests, no Android SDK needed
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease  # app/build/outputs/apk/release/app-release-unsigned.apk
 ```
@@ -150,11 +179,11 @@ Run the privacy checks locally with `python3 scripts/verify_privacy.py`.
 
 | Path | Contents |
 | --- | --- |
-| `models/` | `Device`, `RemoteCommand`, `DeviceCapabilities` and the catalog model |
-| `core/` | `DeviceManager`, `DeviceDiscovery`, `CommandManager`, `RemoteDevice`, plus local networking, backup format and logging |
-| `protocols/` | One folder per protocol: `androidtv`, `roku`, `webos`, `samsung`, `smartcast`, `bravia`, `vidaa`, `bluetooth`, `generic` |
-| `app/` | Android app: storage, Keystore credential store, mDNS, Bluetooth, and `ui/` with `DeviceSelection`, `RemoteControl` and `Settings` |
-| `app/src/main/assets/catalog/catalog.json` | Bundled manufacturer, model, protocol and command definitions |
+| `models/` | `Device`, `RemoteCommand`, `DeviceCapabilities`, the catalog model and the television database lookups |
+| `core/` | `DeviceManager`, `DeviceDiscovery`, `CommandManager`, `RemoteDevice`, plus the setup workflow (`setup/`), infrared interface, local networking, backup format and logging |
+| `protocols/` | One folder per protocol: `androidtv`, `roku`, `webos`, `samsung`, `smartcast`, `bravia`, `vidaa`, `infrared`, `bluetooth`, `generic` |
+| `app/` | Android app: storage, Keystore credential store, mDNS, Bluetooth, infrared transmitter, and `ui/` with `TvSetupScreen`, `DeviceSelection`, `RemoteControl` and `Settings` |
+| `app/src/main/assets/catalog/catalog.json` | Bundled manufacturer, model, compatibility, infrared, protocol and command definitions |
 | `scripts/` | Privacy verification and its policy file |
 | `docs/` | [Architecture](docs/ARCHITECTURE.md), [building and releasing](docs/BUILDING.md), [backup format](docs/BACKUP_FORMAT.md), [device catalog](docs/DEVICE_CATALOG.md), [release checklist](docs/RELEASE_CHECKLIST.md) |
 

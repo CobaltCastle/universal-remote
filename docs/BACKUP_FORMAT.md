@@ -6,15 +6,22 @@ Android file picker. The format is portable and versioned.
 ```json
 {
   "format": "universal-remote-backup",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "createdAtEpochMillis": 1766145600000,
   "appVersion": "0.1.0",
   "devices": [
     {
       "id": "0b9c…", "name": "Living room", "categoryId": "streaming",
-      "protocolId": "roku-ecp", "manufacturerId": "roku", "modelId": "roku-player",
-      "host": "192.168.1.20", "port": 8060, "useTls": false, "favorite": true,
-      "commands": [ { "id": "…", "label": "Netflix", "payload": "Lit_n" } ]
+      "manufacturerId": "roku", "modelId": "roku-player", "familyId": null, "modelNumber": null,
+      "favorite": true,
+      "connections": [
+        { "id": "5e1f…", "protocolId": "roku-ecp", "host": "192.168.1.20", "port": 8060, "useTls": false,
+          "commandSetId": null, "irProfileId": null, "confirmedAtEpochMillis": 1766145500000,
+          "descriptionLocation": null, "discoveredName": null, "discoveredModel": null }
+      ],
+      "preferredConnectionId": "5e1f…",
+      "identifiers": [ { "kind": "SERIAL_NUMBER", "value": "x00000000001" } ],
+      "commands": [ { "id": "…", "label": "Netflix", "payload": "Lit_n", "protocolId": "roku-ecp" } ]
     }
   ],
   "remotes": [
@@ -37,6 +44,9 @@ Android file picker. The format is portable and versioned.
   version it knows (`BackupCodec.CURRENT_FORMAT_VERSION`) and migrates older
   structures step by step in `BackupCodec.migrate`. A file from a newer app
   version is refused with a clear message instead of being half-imported.
+- Version 1 had one connection per device, written into the device itself
+  (`protocolId`, `host`, `port`, `useTls`). It becomes a connection with the
+  device's id, so credentials in an old backup still fit.
 - Unknown fields are ignored, so adding optional fields does not need a new version.
 
 ## Credentials
@@ -52,14 +62,21 @@ If the user turns on "Include saved credentials" and sets a password (minimum
 }
 ```
 
-The plaintext is `{"credentials": {"<deviceId>": "<secret>"}}`, encrypted with
+The plaintext is `{"credentials": {"<connectionId>": "<secret>"}}`, encrypted with
 a 256-bit key derived from the password, with fixed associated data
 `universal-remote-credentials-v1`. A wrong password is detected by the GCM tag.
 The password is never stored.
 
+## Identifiers
+
+`identifiers` holds serial numbers, MAC addresses and similar values by which a
+device is recognised when its address changes. They are not secrets, but they do
+identify your devices, so keep that in mind before you share a backup. `kind` is one of
+`MANUFACTURER_ID`, `SERIAL_NUMBER`, `UPNP_UDN`, `MAC` and `HOSTNAME`.
+
 ## Bluetooth devices
 
-For `bluetooth-hid` devices, `host` is the TV's Bluetooth address, or `null` if
+For `bluetooth-hid` connections, `host` is the TV's Bluetooth address, or `null` if
 it was never paired. Pairing keys stay in Android and are not exported, so pair
 again after importing on another phone.
 
