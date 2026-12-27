@@ -1,9 +1,9 @@
 package io.github.rakiir.universalremote.data
 
 import android.content.Context
-import io.github.rakiir.universalremote.core.catalog.CatalogParser
-import io.github.rakiir.universalremote.core.catalog.DeviceCatalog
-import io.github.rakiir.universalremote.discovery.DiscoveryTarget
+import io.github.rakiir.universalremote.models.catalog.CatalogParser
+import io.github.rakiir.universalremote.models.catalog.DeviceCatalog
+import io.github.rakiir.universalremote.models.catalog.ProtocolDefinition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -24,7 +24,6 @@ class CatalogRepository(
 
     fun commands(commandSetId: String) = db.catalog().observeCommands(commandSetId)
     suspend fun model(manufacturerId: String, modelId: String) = db.catalog().model(manufacturerId, modelId)
-    suspend fun protocol(id: String) = db.catalog().protocol(id)
 
     @Volatile private var bundled: DeviceCatalog? = null
 
@@ -32,10 +31,10 @@ class CatalogRepository(
         context.assets.open(ASSET_PATH).bufferedReader().use { it.readText() },
     ).also { bundled = it }
 
-    /** SSDP search targets and mDNS service types declared by the bundled protocols. */
-    suspend fun discoveryTargets(): List<DiscoveryTarget> = withContext(Dispatchers.IO) {
-        bundledCatalog().protocols.flatMap { p -> p.discovery.map { DiscoveryTarget(p.id, it.method, it.value) } }
-    }
+    /** The bundled protocols, including how devices that speak them can be discovered. */
+    suspend fun protocolDefinitions(): List<ProtocolDefinition> = withContext(Dispatchers.IO) { bundledCatalog().protocols }
+
+    suspend fun protocol(id: String): ProtocolDefinition? = protocolDefinitions().firstOrNull { it.id == id }
 
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
         val catalog = bundledCatalog()

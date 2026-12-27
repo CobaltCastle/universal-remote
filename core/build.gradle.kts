@@ -1,8 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Pure Kotlin/JVM module: device catalog model, backup format, local-network
-// policy, discovery parsing and protocol implementations. It has no Android
-// dependency so it can be tested on any machine without the Android SDK.
+// Device, command and discovery management, the local-network policy with the
+// only network clients in the app, and the backup format. Pure Kotlin/JVM: it
+// can be tested on any machine without the Android SDK.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -20,8 +20,8 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.kotlinx.coroutines.core)
-    api(libs.kotlinx.serialization.json)
+    api(project(":models"))
+    api(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

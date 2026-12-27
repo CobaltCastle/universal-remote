@@ -48,6 +48,12 @@ used and are blocked by the privacy checks.
 | Item | Source | License / basis |
 | --- | --- | --- |
 | Roku ECP key names in `catalog.json` | Roku's public External Control Protocol documentation | Interoperability identifiers (facts); no code or text copied |
+| Samsung remote key names and connection messages | Observed behaviour described by the samsungtvws project (LGPL-3.0) | Interoperability identifiers (facts); no code copied |
+| LG webOS registration manifest (including LG's public test signature), button names and `ssap://` addresses | aiowebostv (Apache-2.0) | Apache-2.0; reimplemented in Kotlin with the manifest values reused |
+| Sony IRCC codes and REST methods | Sony's public BRAVIA Professional Displays documentation; pybravia (MIT) | Interoperability identifiers (facts); no code copied |
+| Vizio SmartCast paths and key codes | pyvizio (GPL-3.0-only) and vizaio (MIT) | Interoperability identifiers (facts); no code copied |
+| Android TV remote and pairing messages, Android key codes | Android Open Source Project (Apache-2.0) and public protocol descriptions | Interoperability identifiers (facts); no code copied |
+| Hisense VIDAA topics and key names | Public Home Assistant community descriptions | Interoperability identifiers (facts); no code, certificates or keys copied |
 | Device categories, manufacturer and model names | Written for this project | GPL-3.0-or-later; trademarks belong to their owners and are used only to identify compatible devices |
 | `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1 | CC BY 4.0 |
 | `LICENSE` | GNU GPL v3 text from the SPDX license list | Verbatim copying permitted |

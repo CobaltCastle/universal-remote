@@ -8,21 +8,27 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.rakiir.universalremote.AppContainer
 import io.github.rakiir.universalremote.UniversalRemoteApp
+import io.github.rakiir.universalremote.core.CommandResult
 import io.github.rakiir.universalremote.core.backup.BackupDocument
 import io.github.rakiir.universalremote.core.backup.PasswordCrypto
-import io.github.rakiir.universalremote.core.discovery.DiscoveredDevice
 import io.github.rakiir.universalremote.core.net.LocalNetworkPolicy
-import io.github.rakiir.universalremote.core.protocol.CommandResult
-import io.github.rakiir.universalremote.core.protocol.Protocols
 import io.github.rakiir.universalremote.data.ActivityEntity
 import io.github.rakiir.universalremote.data.ActivityStepEntity
 import io.github.rakiir.universalremote.data.DeviceCommandEntity
-import io.github.rakiir.universalremote.data.DeviceEntity
 import io.github.rakiir.universalremote.data.RemoteButtonEntity
 import io.github.rakiir.universalremote.data.RemoteLayoutEntity
 import io.github.rakiir.universalremote.data.ThemeMode
 import io.github.rakiir.universalremote.data.UserSettings
 import io.github.rakiir.universalremote.diagnostics.AppLog
+import io.github.rakiir.universalremote.models.CommandStep
+import io.github.rakiir.universalremote.models.Device
+import io.github.rakiir.universalremote.models.DiscoveredDevice
+import io.github.rakiir.universalremote.models.RemoteCommand
+import io.github.rakiir.universalremote.protocols.Protocols
+import io.github.rakiir.universalremote.protocols.common.PairingResult
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,10 +39,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
+import kotlinx.coroutines.withContext
 
-/** One command a device can receive, from the bundled catalog or added by the user. */
-data class DeviceCommand(val id: String, val label: String, val payload: String, val custom: Boolean)
+/** Where pairing with a TV stands, for the pairing screen. */
+sealed interface PairingState {
+    data object Idle : PairingState
+    data object Working : PairingState
+    /** The TV shows a code that has to be typed in. */
+    data object CodeNeeded : PairingState
+    data object Done : PairingState
+    data class Failed(val reason: String) : PairingState
+}
 
 class AppViewModel(private val c: AppContainer) : ViewModel() {
 
@@ -44,7 +57,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
     val settings = c.preferences.settings.state(UserSettings())
-    val devices = c.database.devices().observeAll().state(emptyList())
+    val devices = c.devices.devices.state(emptyList())
     val remotes = c.database.remotes().observeLayouts().state(emptyList())
     val activities = c.database.activities().observeActivities().state(emptyList())
     val manufacturers = c.catalog.manufacturers.state(emptyList())
@@ -61,8 +74,8 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             runCatching { c.catalog.ensureSeeded() }.onFailure { AppLog.w("Catalog could not be loaded", it) }
             if (!c.preferences.settings.first().demoDeviceCreated && c.database.devices().all().isEmpty()) {
-                c.database.devices().upsert(
-                    DeviceEntity(UUID.randomUUID().toString(), "Demo TV", "tv", Protocols.DEMO, "demo", "demo-tv"),
+                c.devices.save(
+                    Device(UUID.randomUUID().toString(), "Demo TV", "tv", Protocols.DEMO, "demo", "demo-tv"),
                 )
             }
             c.preferences.setDemoDeviceCreated()
@@ -71,55 +84,31 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     // ---- Devices --------------------------------------------------------
 
-    fun device(id: String) = c.database.devices().observe(id)
+    fun device(id: String) = c.devices.device(id)
 
     /** Catalog commands for the device's model followed by the user's own commands. */
-    fun commandsFor(device: DeviceEntity): Flow<List<DeviceCommand>> = kotlinx.coroutines.flow.flow {
+    fun commandsFor(device: Device): Flow<List<RemoteCommand>> = kotlinx.coroutines.flow.flow {
         val setId = device.manufacturerId?.let { m -> device.modelId?.let { c.catalog.model(m, it) } }?.commandSetId
         val catalogFlow = setId?.let { c.catalog.commands(it) } ?: flowOf(emptyList())
         kotlinx.coroutines.flow.combine(catalogFlow, c.database.devices().observeCommands(device.id)) { cat, custom ->
-            cat.map { DeviceCommand(it.id, it.label, it.payload, custom = false) } +
-                custom.map { DeviceCommand(it.id, it.label, it.payload, custom = true) }
+            cat.map { RemoteCommand(it.id, it.label, it.payload, custom = false) } +
+                custom.map { RemoteCommand(it.id, it.label, it.payload, custom = true) }
         }.collect { emit(it) }
     }
 
-    fun saveDevice(device: DeviceEntity, credential: String?, onSaved: (String) -> Unit) = viewModelScope.launch {
-        val problem = validate(device)
-        if (problem != null) { say(problem); return@launch }
-        c.database.devices().upsert(device)
-        when {
-            credential == null -> Unit
-            credential.isEmpty() -> c.credentials.remove(device.id)
-            else -> c.credentials.put(device.id, credential)
-        }
-        onSaved(device.id)
-    }
-
-    private suspend fun validate(device: DeviceEntity): String? {
-        if (device.name.isBlank()) return "Give the device a name"
-        if (device.protocolId == Protocols.DEMO) return null
-        val host = device.host?.trim().orEmpty()
-        if (host.isEmpty()) return "Enter the device's IP address or local host name"
-        if (!LocalNetworkPolicy.isIpLiteral(host) && !LocalNetworkPolicy.isLocalHostname(host)) {
-            return "Only local addresses are allowed (for example 192.168.1.20 or tv.local)"
-        }
-        if (LocalNetworkPolicy.isIpLiteral(host) &&
-            runCatching { LocalNetworkPolicy.requireLocal(host) }.isFailure
-        ) return "$host is not a local-network address"
-        if (device.port == null || device.port !in 1..65535) return "Enter a port between 1 and 65535"
-        if (c.catalog.protocol(device.protocolId) == null) return "Unknown protocol"
-        return null
+    /** Saves a device; [onSaved] receives its id and whether it has to be paired before it can be used. */
+    fun saveDevice(device: Device, credential: String?, onSaved: (String, Boolean) -> Unit) = viewModelScope.launch {
+        val problem = c.devices.save(device, credential)
+        if (problem != null) say(problem) else onSaved(device.id, c.devices.needsPairing(device))
     }
 
     fun hasCredential(deviceId: String, onResult: (Boolean) -> Unit) =
         viewModelScope.launch { onResult(c.credentials.has(deviceId)) }
 
-    fun toggleFavorite(device: DeviceEntity) = viewModelScope.launch {
-        c.database.devices().upsert(device.copy(favorite = !device.favorite))
-    }
+    fun toggleFavorite(device: Device) = viewModelScope.launch { c.devices.toggleFavorite(device) }
 
     fun deleteDevice(id: String) = viewModelScope.launch {
-        c.database.devices().delete(id)
+        c.devices.delete(id)
         say("Device deleted. Remotes and activities that used it were kept.")
     }
 
@@ -130,16 +119,66 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     fun deleteCustomCommand(id: String) = viewModelScope.launch { c.database.devices().deleteCommand(id) }
 
-    fun send(device: DeviceEntity, payload: String) = viewModelScope.launch {
-        report(c.commandSender.send(device, payload))
+    fun send(device: Device, payload: String) = viewModelScope.launch {
+        report(c.commands.send(device, payload))
     }
 
     fun send(deviceId: String?, payload: String) = viewModelScope.launch {
-        report(c.commandSender.send(deviceId, payload))
+        report(c.commands.send(deviceId, payload))
     }
 
     private fun report(result: CommandResult) {
         if (result is CommandResult.Failure) say(result.reason)
+    }
+
+    // ---- Pairing --------------------------------------------------------
+
+    private val _pairing = MutableStateFlow<PairingState>(PairingState.Idle)
+    val pairing: StateFlow<PairingState> = _pairing.asStateFlow()
+    private var pairingJob: Job? = null
+    private var codeRequest: PairingResult.PinRequired? = null
+
+    /** [key] is the pre-shared key for TVs that use one. */
+    fun startPairing(device: Device, key: String? = null) = pair(device) {
+        val address = withContext(Dispatchers.IO) { LocalNetworkPolicy.requireLocal(device.host.orEmpty()) }
+        c.pairing.start(device.protocolId, address, key)
+    }
+
+    fun submitPairingCode(device: Device, code: String) {
+        val request = codeRequest ?: return
+        pair(device, keepRequest = true) {
+            request.finish(code).also { if (it is PairingResult.Failed) request.cancel() }
+        }
+    }
+
+    private fun pair(device: Device, keepRequest: Boolean = false, step: suspend () -> PairingResult) {
+        if (!keepRequest) cancelPairing()
+        _pairing.value = PairingState.Working
+        pairingJob = viewModelScope.launch {
+            val result = try {
+                step()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PairingResult.Failed("Could not find ${device.host} on the local network")
+            }
+            codeRequest = result as? PairingResult.PinRequired
+            _pairing.value = when (result) {
+                is PairingResult.PinRequired -> PairingState.CodeNeeded
+                is PairingResult.Failed -> PairingState.Failed(result.reason)
+                is PairingResult.Paired -> {
+                    c.devices.paired(device.id, result.endpoint.port, result.endpoint.useTls, result.credential.encode())
+                    PairingState.Done
+                }
+            }
+        }
+    }
+
+    fun cancelPairing() {
+        pairingJob?.cancel()
+        codeRequest?.let { request -> viewModelScope.launch { request.cancel() } }
+        codeRequest = null
+        _pairing.value = PairingState.Idle
     }
 
     // ---- Discovery ------------------------------------------------------
@@ -150,7 +189,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     val discovering: StateFlow<Boolean> = _discovering.asStateFlow()
     private var discoveryJob: Job? = null
 
-    fun isOnLocalNetwork() = c.discovery.isOnLocalNetwork()
+    fun isOnLocalNetwork() = c.nsd.isOnLocalNetwork()
 
     fun startDiscovery() {
         discoveryJob?.cancel()
@@ -158,7 +197,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         discoveryJob = viewModelScope.launch {
             _discovering.value = true
             try {
-                c.discovery.discover(c.catalog.discoveryTargets()).collect { found ->
+                c.discovery.discover(c.catalog.protocolDefinitions()).collect { found ->
                     if (_discovered.value.none { it.key == found.key }) _discovered.value = _discovered.value + found
                 }
             } catch (e: Exception) {
@@ -185,7 +224,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun updateRemote(layout: RemoteLayoutEntity) = viewModelScope.launch { c.database.remotes().upsertLayout(layout) }
     fun deleteRemote(id: String) = viewModelScope.launch { c.database.remotes().deleteLayout(id) }
 
-    fun addButton(layoutId: String, position: Int, device: DeviceEntity, command: DeviceCommand) = viewModelScope.launch {
+    fun addButton(layoutId: String, position: Int, device: Device, command: RemoteCommand) = viewModelScope.launch {
         c.database.remotes().upsertButton(
             RemoteButtonEntity(UUID.randomUUID().toString(), layoutId, position, command.label, device.id, command.payload),
         )
@@ -207,7 +246,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun updateActivity(activity: ActivityEntity) = viewModelScope.launch { c.database.activities().upsertActivity(activity) }
     fun deleteActivity(id: String) = viewModelScope.launch { c.database.activities().deleteActivity(id) }
 
-    fun addStep(activityId: String, position: Int, device: DeviceEntity, command: DeviceCommand, delayMillis: Long) =
+    fun addStep(activityId: String, position: Int, device: Device, command: RemoteCommand, delayMillis: Long) =
         viewModelScope.launch {
             c.database.activities().upsertStep(
                 ActivityStepEntity(UUID.randomUUID().toString(), activityId, position, device.id, command.label,
@@ -218,8 +257,11 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun deleteStep(id: String) = viewModelScope.launch { c.database.activities().deleteStep(id) }
 
     fun runActivity(activityId: String) = viewModelScope.launch {
-        val results = c.commandSender.run(c.database.activities().steps(activityId))
-        val failed = results.count { it.second is CommandResult.Failure }
+        val results = c.commands.run(
+            c.database.activities().steps(activityId).sortedBy { it.position }
+                .map { CommandStep(it.deviceId, it.commandPayload, it.delayMillis) },
+        )
+        val failed = results.count { it is CommandResult.Failure }
         say(if (failed == 0) "Activity finished" else "$failed of ${results.size} steps failed")
     }
 
@@ -264,7 +306,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     fun exportDiagnostics(uri: Uri, resolver: android.content.ContentResolver) = viewModelScope.launch {
         runCatching {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            withContext(Dispatchers.IO) {
                 resolver.openOutputStream(uri, "wt")?.use { it.write(AppLog.snapshot().toByteArray()) }
             }
         }.onSuccess { say("Diagnostics saved") }.onFailure { say("Could not save diagnostics") }

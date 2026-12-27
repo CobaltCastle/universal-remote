@@ -107,7 +107,7 @@ ksp {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":protocols"))
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

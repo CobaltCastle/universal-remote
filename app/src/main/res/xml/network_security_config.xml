@@ -5,6 +5,8 @@
   local is enforced in code by LocalNetworkPolicy before any socket is opened;
   public internet hosts are refused regardless of protocol.
   Only system CAs are trusted: user-installed CAs cannot intercept HTTPS.
+  TVs with self-signed certificates are checked in code instead (PinnedTrust):
+  the key seen while pairing is the only one accepted for that TV.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

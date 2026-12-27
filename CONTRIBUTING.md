@@ -25,7 +25,7 @@ CI enforces most of these automatically (see the README's "Privacy verification"
 ## Getting started
 
 ```sh
-./gradlew :core:test           # fast, no Android SDK needed
+./gradlew :core:test :protocols:test   # fast, no Android SDK needed
 ./gradlew :app:assembleDebug   # needs JDK 17 and the Android SDK
 python3 scripts/verify_privacy.py
 ```
@@ -35,17 +35,23 @@ python3 scripts/verify_privacy.py
 Device definitions are data, kept apart from protocol code. To add a model
 that speaks a protocol the app already implements, edit
 `app/src/main/assets/catalog/catalog.json` only, bump `catalogVersion`, and
-run `./gradlew :core:test` (the catalog is validated by `CatalogTest`). See
+run `./gradlew :protocols:test` (the catalog is validated by `CatalogTest`). See
 [docs/DEVICE_CATALOG.md](docs/DEVICE_CATALOG.md).
 
 ## Adding a protocol
 
-1. Implement `DeviceController` in `core/src/main/kotlin/.../core/protocol/`.
-   All network access must go through `LocalHttpClient` or another transport
-   that calls `LocalNetworkPolicy.requireLocal` before connecting.
-2. Register it in `Protocols.IMPLEMENTED` and `ControllerFactory`.
-3. Add the protocol and its command sets to `catalog.json`.
-4. Add unit tests against a mock device (see `DiscoveryAndProtocolTest`).
+1. Create a folder in `protocols/src/main/kotlin/` and implement `RemoteDevice`
+   there (extend `ConnectedDevice` if the TV needs an open connection).
+   All network access must go through `LocalHttpClient`, `LocalSocket` or
+   `LocalWebSocket`, which call `LocalNetworkPolicy` before connecting.
+2. If the TV has to approve the phone first, add a pairing class and hook it
+   into `TvPairing`. Keep secrets in `TvCredential`, never in logs or errors.
+3. Register it in `Protocols.IMPLEMENTED` and `ProtocolRegistry`.
+4. Add the protocol and its command sets to `catalog.json`.
+5. Add tests against a simulated device (see `TvProtocolsTest`), and say in the
+   pull request which real models you tried.
+6. Only use interfaces a TV offers to its owner. Do not add certificates or
+   keys extracted from a manufacturer's app.
 
 ## Adding a dependency
 

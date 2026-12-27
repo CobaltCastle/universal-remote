@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": 1,
+  "catalogVersion": 2,
   "protocols": [
     {
       "id": "roku-ecp",
@@ -16,6 +16,107 @@
       "requiresCredentials": false,
       "allowsCustomCommands": true,
       "description": "Roku's documented local HTTP control API. Commands go straight to the device on port 8060; no Roku account or cloud service is involved."
+    },
+    {
+      "id": "samsung-tizen",
+      "name": "Samsung Smart TV",
+      "transport": "WEBSOCKET",
+      "defaultPort": 8002,
+      "discovery": [
+        {
+          "method": "SSDP",
+          "value": "urn:samsung.com:device:RemoteControlReceiver:1"
+        },
+        {
+          "method": "SSDP",
+          "value": "urn:schemas-upnp-org:service:RenderingControl:1",
+          "manufacturer": "Samsung"
+        }
+      ],
+      "requiresCredentials": true,
+      "allowsCustomCommands": true,
+      "description": "Samsung's local remote connection. The TV asks once whether to allow this phone. No Samsung account or SmartThings is involved."
+    },
+    {
+      "id": "lg-webos",
+      "name": "LG webOS TV",
+      "transport": "WEBSOCKET",
+      "defaultPort": 3001,
+      "discovery": [
+        {
+          "method": "SSDP",
+          "value": "urn:lge-com:service:webos-second-screen:1"
+        }
+      ],
+      "requiresCredentials": true,
+      "allowsCustomCommands": true,
+      "description": "LG's local remote connection. The TV asks once whether to allow this phone. No LG account or ThinQ is involved."
+    },
+    {
+      "id": "sony-bravia",
+      "name": "Sony BRAVIA IP control",
+      "transport": "HTTP",
+      "defaultPort": 80,
+      "discovery": [
+        {
+          "method": "SSDP",
+          "value": "urn:schemas-sony-com:service:ScalarWebAPI:1",
+          "manufacturer": "Sony"
+        }
+      ],
+      "requiresCredentials": true,
+      "allowsCustomCommands": true,
+      "description": "Sony's documented local control interface, protected by a key you choose on the TV. No Sony account is involved."
+    },
+    {
+      "id": "vizio-smartcast",
+      "name": "Vizio SmartCast",
+      "transport": "HTTPS",
+      "defaultPort": 7345,
+      "discovery": [
+        {
+          "method": "MDNS",
+          "value": "_viziocast._tcp."
+        }
+      ],
+      "requiresCredentials": true,
+      "allowsCustomCommands": true,
+      "description": "Vizio's local control interface. The TV shows a PIN once. No Vizio account is involved."
+    },
+    {
+      "id": "android-tv",
+      "name": "Android TV Remote",
+      "transport": "TCP",
+      "defaultPort": 6466,
+      "discovery": [
+        {
+          "method": "MDNS",
+          "value": "_androidtvremote2._tcp."
+        }
+      ],
+      "requiresCredentials": true,
+      "allowsCustomCommands": true,
+      "description": "The local remote service built into Android TV and Google TV. The TV shows a code once. No Google account or Play Services is involved."
+    },
+    {
+      "id": "hisense-vidaa",
+      "name": "Hisense VIDAA",
+      "transport": "TCP",
+      "defaultPort": 36669,
+      "discovery": [
+        {
+          "method": "MDNS",
+          "value": "_hisense._tcp."
+        },
+        {
+          "method": "SSDP",
+          "value": "urn:schemas-upnp-org:device:MediaRenderer:1",
+          "manufacturer": "Hisense"
+        }
+      ],
+      "requiresCredentials": true,
+      "allowsCustomCommands": true,
+      "description": "The local control service of Hisense TVs with VIDAA. The TV shows a code once. No VIDAA account is involved."
     },
     {
       "id": "generic-http",
@@ -114,6 +215,150 @@
             "text-input"
           ],
           "notes": "Turn on 'Control by mobile apps' in the TV's network settings. Power on over the network may require Fast TV Start."
+        }
+      ]
+    },
+    {
+      "id": "samsung",
+      "name": "Samsung",
+      "models": [
+        {
+          "id": "samsung-tv",
+          "name": "Samsung Smart TV (2016 and later)",
+          "categoryId": "tv",
+          "protocolIds": [
+            "samsung-tizen"
+          ],
+          "commandSetId": "samsung-tv",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels",
+            "inputs"
+          ],
+          "notes": "To turn the TV on from here, enable 'Power On with Mobile' in its network settings (the name varies by model). If the TV asks for permission every time, set Device Connection Manager > Access Notification to 'First time only'."
+        }
+      ]
+    },
+    {
+      "id": "lg",
+      "name": "LG",
+      "models": [
+        {
+          "id": "lg-webos-tv",
+          "name": "LG webOS TV (2014 and later)",
+          "categoryId": "tv",
+          "protocolIds": [
+            "lg-webos"
+          ],
+          "commandSetId": "lg-webos-tv",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels",
+            "inputs"
+          ],
+          "notes": "To turn the TV on from here, enable 'Turn on via Wi-Fi' or 'TV On With Mobile' in its settings (the name varies by model)."
+        }
+      ]
+    },
+    {
+      "id": "sony",
+      "name": "Sony",
+      "models": [
+        {
+          "id": "sony-bravia-tv",
+          "name": "Sony BRAVIA TV",
+          "categoryId": "tv",
+          "protocolIds": [
+            "sony-bravia"
+          ],
+          "commandSetId": "sony-bravia-tv",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels",
+            "inputs"
+          ],
+          "notes": "On the TV, open the IP control settings (Network > Home network > IP control on most models), set Authentication to 'Normal and Pre-Shared Key', and choose a key. To turn the TV on from here, also enable 'Remote start'."
+        }
+      ]
+    },
+    {
+      "id": "vizio",
+      "name": "Vizio",
+      "models": [
+        {
+          "id": "vizio-smartcast-tv",
+          "name": "Vizio SmartCast TV (2016 and later)",
+          "categoryId": "tv",
+          "protocolIds": [
+            "vizio-smartcast"
+          ],
+          "commandSetId": "vizio-smartcast-tv",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels",
+            "inputs"
+          ],
+          "notes": "To turn the TV on from here, set its power mode to 'Quick Start'."
+        }
+      ]
+    },
+    {
+      "id": "android-tv",
+      "name": "Android TV / Google TV",
+      "models": [
+        {
+          "id": "android-tv",
+          "name": "Android TV or Google TV (TCL, Hisense, Philips, Sony and others)",
+          "categoryId": "tv",
+          "protocolIds": [
+            "android-tv"
+          ],
+          "commandSetId": "android-tv",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels",
+            "inputs"
+          ],
+          "notes": "Also works with Chromecast with Google TV and other Android TV boxes."
+        }
+      ]
+    },
+    {
+      "id": "hisense",
+      "name": "Hisense",
+      "models": [
+        {
+          "id": "hisense-vidaa-tv",
+          "name": "Hisense TV with VIDAA",
+          "categoryId": "tv",
+          "protocolIds": [
+            "hisense-vidaa"
+          ],
+          "commandSetId": "hisense-vidaa-tv",
+          "capabilities": [
+            "power",
+            "navigation",
+            "playback",
+            "volume",
+            "channels",
+            "inputs"
+          ],
+          "notes": "Works with VIDAA models that allow local control without Hisense's own app, mostly from before 2022. Hisense TVs that run Google TV or Roku need that device type instead."
         }
       ]
     },
@@ -418,6 +663,1314 @@
           "label": "AV",
           "payload": "InputAV1",
           "group": "input"
+        }
+      ]
+    },
+    {
+      "id": "samsung-tv",
+      "protocolId": "samsung-tizen",
+      "commands": [
+        {
+          "id": "power",
+          "label": "Power",
+          "payload": "KEY_POWER",
+          "group": "power"
+        },
+        {
+          "id": "power-on",
+          "label": "Power on",
+          "payload": "power:on",
+          "group": "power"
+        },
+        {
+          "id": "home",
+          "label": "Home",
+          "payload": "KEY_HOME",
+          "group": "navigation"
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "payload": "KEY_RETURN",
+          "group": "navigation"
+        },
+        {
+          "id": "menu",
+          "label": "Menu",
+          "payload": "KEY_MENU",
+          "group": "navigation"
+        },
+        {
+          "id": "up",
+          "label": "Up",
+          "payload": "KEY_UP",
+          "group": "navigation"
+        },
+        {
+          "id": "down",
+          "label": "Down",
+          "payload": "KEY_DOWN",
+          "group": "navigation"
+        },
+        {
+          "id": "left",
+          "label": "Left",
+          "payload": "KEY_LEFT",
+          "group": "navigation"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "payload": "KEY_RIGHT",
+          "group": "navigation"
+        },
+        {
+          "id": "select",
+          "label": "OK",
+          "payload": "KEY_ENTER",
+          "group": "navigation"
+        },
+        {
+          "id": "info",
+          "label": "Info",
+          "payload": "KEY_INFO",
+          "group": "navigation"
+        },
+        {
+          "id": "guide",
+          "label": "Guide",
+          "payload": "KEY_GUIDE",
+          "group": "navigation"
+        },
+        {
+          "id": "exit",
+          "label": "Exit",
+          "payload": "KEY_EXIT",
+          "group": "navigation"
+        },
+        {
+          "id": "vol-down",
+          "label": "Volume −",
+          "payload": "KEY_VOLDOWN",
+          "group": "volume"
+        },
+        {
+          "id": "vol-up",
+          "label": "Volume +",
+          "payload": "KEY_VOLUP",
+          "group": "volume"
+        },
+        {
+          "id": "mute",
+          "label": "Mute",
+          "payload": "KEY_MUTE",
+          "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "KEY_CHUP",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "KEY_CHDOWN",
+          "group": "channel"
+        },
+        {
+          "id": "rev",
+          "label": "Rewind",
+          "payload": "KEY_REWIND",
+          "group": "playback"
+        },
+        {
+          "id": "play",
+          "label": "Play",
+          "payload": "KEY_PLAY",
+          "group": "playback"
+        },
+        {
+          "id": "pause",
+          "label": "Pause",
+          "payload": "KEY_PAUSE",
+          "group": "playback"
+        },
+        {
+          "id": "stop",
+          "label": "Stop",
+          "payload": "KEY_STOP",
+          "group": "playback"
+        },
+        {
+          "id": "fwd",
+          "label": "Fast forward",
+          "payload": "KEY_FF",
+          "group": "playback"
+        },
+        {
+          "id": "input",
+          "label": "Input",
+          "payload": "KEY_SOURCE",
+          "group": "input"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "KEY_1",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "KEY_2",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "KEY_3",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "KEY_4",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "KEY_5",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "KEY_6",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "KEY_7",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "KEY_8",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "KEY_9",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "KEY_0",
+          "group": "number"
+        }
+      ]
+    },
+    {
+      "id": "lg-webos-tv",
+      "protocolId": "lg-webos",
+      "commands": [
+        {
+          "id": "power-on",
+          "label": "Power on",
+          "payload": "power:on",
+          "group": "power"
+        },
+        {
+          "id": "power-off",
+          "label": "Power off",
+          "payload": "ssap://system/turnOff",
+          "group": "power"
+        },
+        {
+          "id": "home",
+          "label": "Home",
+          "payload": "button:HOME",
+          "group": "navigation"
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "payload": "button:BACK",
+          "group": "navigation"
+        },
+        {
+          "id": "menu",
+          "label": "Menu",
+          "payload": "button:MENU",
+          "group": "navigation"
+        },
+        {
+          "id": "up",
+          "label": "Up",
+          "payload": "button:UP",
+          "group": "navigation"
+        },
+        {
+          "id": "down",
+          "label": "Down",
+          "payload": "button:DOWN",
+          "group": "navigation"
+        },
+        {
+          "id": "left",
+          "label": "Left",
+          "payload": "button:LEFT",
+          "group": "navigation"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "payload": "button:RIGHT",
+          "group": "navigation"
+        },
+        {
+          "id": "select",
+          "label": "OK",
+          "payload": "button:ENTER",
+          "group": "navigation"
+        },
+        {
+          "id": "info",
+          "label": "Info",
+          "payload": "button:INFO",
+          "group": "navigation"
+        },
+        {
+          "id": "guide",
+          "label": "Guide",
+          "payload": "button:GUIDE",
+          "group": "navigation"
+        },
+        {
+          "id": "exit",
+          "label": "Exit",
+          "payload": "button:EXIT",
+          "group": "navigation"
+        },
+        {
+          "id": "vol-down",
+          "label": "Volume −",
+          "payload": "button:VOLUMEDOWN",
+          "group": "volume"
+        },
+        {
+          "id": "vol-up",
+          "label": "Volume +",
+          "payload": "button:VOLUMEUP",
+          "group": "volume"
+        },
+        {
+          "id": "mute",
+          "label": "Mute",
+          "payload": "button:MUTE",
+          "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "button:CHANNELUP",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "button:CHANNELDOWN",
+          "group": "channel"
+        },
+        {
+          "id": "rev",
+          "label": "Rewind",
+          "payload": "button:REWIND",
+          "group": "playback"
+        },
+        {
+          "id": "play",
+          "label": "Play",
+          "payload": "button:PLAY",
+          "group": "playback"
+        },
+        {
+          "id": "pause",
+          "label": "Pause",
+          "payload": "button:PAUSE",
+          "group": "playback"
+        },
+        {
+          "id": "stop",
+          "label": "Stop",
+          "payload": "button:STOP",
+          "group": "playback"
+        },
+        {
+          "id": "fwd",
+          "label": "Fast forward",
+          "payload": "button:FASTFORWARD",
+          "group": "playback"
+        },
+        {
+          "id": "input",
+          "label": "Input",
+          "payload": "button:INPUT_HUB",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi1",
+          "label": "HDMI 1",
+          "payload": "ssap://tv/switchInput {\"inputId\":\"HDMI_1\"}",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi2",
+          "label": "HDMI 2",
+          "payload": "ssap://tv/switchInput {\"inputId\":\"HDMI_2\"}",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi3",
+          "label": "HDMI 3",
+          "payload": "ssap://tv/switchInput {\"inputId\":\"HDMI_3\"}",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi4",
+          "label": "HDMI 4",
+          "payload": "ssap://tv/switchInput {\"inputId\":\"HDMI_4\"}",
+          "group": "input"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "button:1",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "button:2",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "button:3",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "button:4",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "button:5",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "button:6",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "button:7",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "button:8",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "button:9",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "button:0",
+          "group": "number"
+        }
+      ]
+    },
+    {
+      "id": "sony-bravia-tv",
+      "protocolId": "sony-bravia",
+      "commands": [
+        {
+          "id": "power-on",
+          "label": "Power on",
+          "payload": "power:on",
+          "group": "power"
+        },
+        {
+          "id": "power-off",
+          "label": "Power off",
+          "payload": "power:off",
+          "group": "power"
+        },
+        {
+          "id": "home",
+          "label": "Home",
+          "payload": "AAAAAQAAAAEAAABgAw==",
+          "group": "navigation"
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "payload": "AAAAAgAAAJcAAAAjAw==",
+          "group": "navigation"
+        },
+        {
+          "id": "menu",
+          "label": "Options",
+          "payload": "AAAAAgAAAJcAAAA2Aw==",
+          "group": "navigation"
+        },
+        {
+          "id": "up",
+          "label": "Up",
+          "payload": "AAAAAQAAAAEAAAB0Aw==",
+          "group": "navigation"
+        },
+        {
+          "id": "down",
+          "label": "Down",
+          "payload": "AAAAAQAAAAEAAAB1Aw==",
+          "group": "navigation"
+        },
+        {
+          "id": "left",
+          "label": "Left",
+          "payload": "AAAAAQAAAAEAAAA0Aw==",
+          "group": "navigation"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "payload": "AAAAAQAAAAEAAAAzAw==",
+          "group": "navigation"
+        },
+        {
+          "id": "select",
+          "label": "OK",
+          "payload": "AAAAAQAAAAEAAABlAw==",
+          "group": "navigation"
+        },
+        {
+          "id": "info",
+          "label": "Info",
+          "payload": "AAAAAQAAAAEAAAA6Aw==",
+          "group": "navigation"
+        },
+        {
+          "id": "vol-down",
+          "label": "Volume −",
+          "payload": "AAAAAQAAAAEAAAATAw==",
+          "group": "volume"
+        },
+        {
+          "id": "vol-up",
+          "label": "Volume +",
+          "payload": "AAAAAQAAAAEAAAASAw==",
+          "group": "volume"
+        },
+        {
+          "id": "mute",
+          "label": "Mute",
+          "payload": "AAAAAQAAAAEAAAAUAw==",
+          "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "AAAAAQAAAAEAAAAQAw==",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "AAAAAQAAAAEAAAARAw==",
+          "group": "channel"
+        },
+        {
+          "id": "rev",
+          "label": "Rewind",
+          "payload": "AAAAAgAAAJcAAAAbAw==",
+          "group": "playback"
+        },
+        {
+          "id": "play",
+          "label": "Play",
+          "payload": "AAAAAgAAAJcAAAAaAw==",
+          "group": "playback"
+        },
+        {
+          "id": "pause",
+          "label": "Pause",
+          "payload": "AAAAAgAAAJcAAAAZAw==",
+          "group": "playback"
+        },
+        {
+          "id": "stop",
+          "label": "Stop",
+          "payload": "AAAAAgAAAJcAAAAYAw==",
+          "group": "playback"
+        },
+        {
+          "id": "fwd",
+          "label": "Fast forward",
+          "payload": "AAAAAgAAAJcAAAAcAw==",
+          "group": "playback"
+        },
+        {
+          "id": "input",
+          "label": "Input",
+          "payload": "AAAAAQAAAAEAAAAlAw==",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi1",
+          "label": "HDMI 1",
+          "payload": "AAAAAgAAABoAAABaAw==",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi2",
+          "label": "HDMI 2",
+          "payload": "AAAAAgAAABoAAABbAw==",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi3",
+          "label": "HDMI 3",
+          "payload": "AAAAAgAAABoAAABcAw==",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi4",
+          "label": "HDMI 4",
+          "payload": "AAAAAgAAABoAAABdAw==",
+          "group": "input"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "AAAAAQAAAAEAAAAAAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "AAAAAQAAAAEAAAABAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "AAAAAQAAAAEAAAACAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "AAAAAQAAAAEAAAADAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "AAAAAQAAAAEAAAAEAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "AAAAAQAAAAEAAAAFAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "AAAAAQAAAAEAAAAGAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "AAAAAQAAAAEAAAAHAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "AAAAAQAAAAEAAAAIAw==",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "AAAAAQAAAAEAAAAJAw==",
+          "group": "number"
+        }
+      ]
+    },
+    {
+      "id": "vizio-smartcast-tv",
+      "protocolId": "vizio-smartcast",
+      "commands": [
+        {
+          "id": "power-on",
+          "label": "Power on",
+          "payload": "11,1",
+          "group": "power"
+        },
+        {
+          "id": "power-off",
+          "label": "Power off",
+          "payload": "11,0",
+          "group": "power"
+        },
+        {
+          "id": "home",
+          "label": "Home",
+          "payload": "4,15",
+          "group": "navigation"
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "payload": "4,0",
+          "group": "navigation"
+        },
+        {
+          "id": "menu",
+          "label": "Menu",
+          "payload": "4,8",
+          "group": "navigation"
+        },
+        {
+          "id": "up",
+          "label": "Up",
+          "payload": "3,8",
+          "group": "navigation"
+        },
+        {
+          "id": "down",
+          "label": "Down",
+          "payload": "3,0",
+          "group": "navigation"
+        },
+        {
+          "id": "left",
+          "label": "Left",
+          "payload": "3,1",
+          "group": "navigation"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "payload": "3,7",
+          "group": "navigation"
+        },
+        {
+          "id": "select",
+          "label": "OK",
+          "payload": "3,2",
+          "group": "navigation"
+        },
+        {
+          "id": "info",
+          "label": "Info",
+          "payload": "4,6",
+          "group": "navigation"
+        },
+        {
+          "id": "vol-down",
+          "label": "Volume −",
+          "payload": "5,0",
+          "group": "volume"
+        },
+        {
+          "id": "vol-up",
+          "label": "Volume +",
+          "payload": "5,1",
+          "group": "volume"
+        },
+        {
+          "id": "mute",
+          "label": "Mute",
+          "payload": "5,4",
+          "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "8,1",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "8,0",
+          "group": "channel"
+        },
+        {
+          "id": "rev",
+          "label": "Rewind",
+          "payload": "2,1",
+          "group": "playback"
+        },
+        {
+          "id": "play",
+          "label": "Play",
+          "payload": "2,3",
+          "group": "playback"
+        },
+        {
+          "id": "pause",
+          "label": "Pause",
+          "payload": "2,2",
+          "group": "playback"
+        },
+        {
+          "id": "fwd",
+          "label": "Fast forward",
+          "payload": "2,0",
+          "group": "playback"
+        },
+        {
+          "id": "input",
+          "label": "Input",
+          "payload": "7,1",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi1",
+          "label": "HDMI 1",
+          "payload": "input:hdmi1",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi2",
+          "label": "HDMI 2",
+          "payload": "input:hdmi2",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi3",
+          "label": "HDMI 3",
+          "payload": "input:hdmi3",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi4",
+          "label": "HDMI 4",
+          "payload": "input:hdmi4",
+          "group": "input"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "0,1",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "0,2",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "0,3",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "0,4",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "0,5",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "0,6",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "0,7",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "0,8",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "0,9",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "0,0",
+          "group": "number"
+        }
+      ]
+    },
+    {
+      "id": "android-tv",
+      "protocolId": "android-tv",
+      "commands": [
+        {
+          "id": "power",
+          "label": "Power",
+          "payload": "KEYCODE_POWER",
+          "group": "power"
+        },
+        {
+          "id": "home",
+          "label": "Home",
+          "payload": "KEYCODE_HOME",
+          "group": "navigation"
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "payload": "KEYCODE_BACK",
+          "group": "navigation"
+        },
+        {
+          "id": "menu",
+          "label": "Settings",
+          "payload": "KEYCODE_SETTINGS",
+          "group": "navigation"
+        },
+        {
+          "id": "up",
+          "label": "Up",
+          "payload": "KEYCODE_DPAD_UP",
+          "group": "navigation"
+        },
+        {
+          "id": "down",
+          "label": "Down",
+          "payload": "KEYCODE_DPAD_DOWN",
+          "group": "navigation"
+        },
+        {
+          "id": "left",
+          "label": "Left",
+          "payload": "KEYCODE_DPAD_LEFT",
+          "group": "navigation"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "payload": "KEYCODE_DPAD_RIGHT",
+          "group": "navigation"
+        },
+        {
+          "id": "select",
+          "label": "OK",
+          "payload": "KEYCODE_DPAD_CENTER",
+          "group": "navigation"
+        },
+        {
+          "id": "info",
+          "label": "Info",
+          "payload": "KEYCODE_INFO",
+          "group": "navigation"
+        },
+        {
+          "id": "guide",
+          "label": "Guide",
+          "payload": "KEYCODE_GUIDE",
+          "group": "navigation"
+        },
+        {
+          "id": "vol-down",
+          "label": "Volume −",
+          "payload": "KEYCODE_VOLUME_DOWN",
+          "group": "volume"
+        },
+        {
+          "id": "vol-up",
+          "label": "Volume +",
+          "payload": "KEYCODE_VOLUME_UP",
+          "group": "volume"
+        },
+        {
+          "id": "mute",
+          "label": "Mute",
+          "payload": "KEYCODE_VOLUME_MUTE",
+          "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "KEYCODE_CHANNEL_UP",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "KEYCODE_CHANNEL_DOWN",
+          "group": "channel"
+        },
+        {
+          "id": "rev",
+          "label": "Rewind",
+          "payload": "KEYCODE_MEDIA_REWIND",
+          "group": "playback"
+        },
+        {
+          "id": "play-pause",
+          "label": "Play/Pause",
+          "payload": "KEYCODE_MEDIA_PLAY_PAUSE",
+          "group": "playback"
+        },
+        {
+          "id": "stop",
+          "label": "Stop",
+          "payload": "KEYCODE_MEDIA_STOP",
+          "group": "playback"
+        },
+        {
+          "id": "fwd",
+          "label": "Fast forward",
+          "payload": "KEYCODE_MEDIA_FAST_FORWARD",
+          "group": "playback"
+        },
+        {
+          "id": "input",
+          "label": "Input",
+          "payload": "KEYCODE_TV_INPUT",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi1",
+          "label": "HDMI 1",
+          "payload": "KEYCODE_TV_INPUT_HDMI_1",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi2",
+          "label": "HDMI 2",
+          "payload": "KEYCODE_TV_INPUT_HDMI_2",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi3",
+          "label": "HDMI 3",
+          "payload": "KEYCODE_TV_INPUT_HDMI_3",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi4",
+          "label": "HDMI 4",
+          "payload": "KEYCODE_TV_INPUT_HDMI_4",
+          "group": "input"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "KEYCODE_1",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "KEYCODE_2",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "KEYCODE_3",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "KEYCODE_4",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "KEYCODE_5",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "KEYCODE_6",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "KEYCODE_7",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "KEYCODE_8",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "KEYCODE_9",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "KEYCODE_0",
+          "group": "number"
+        }
+      ]
+    },
+    {
+      "id": "hisense-vidaa-tv",
+      "protocolId": "hisense-vidaa",
+      "commands": [
+        {
+          "id": "power",
+          "label": "Power",
+          "payload": "KEY_POWER",
+          "group": "power"
+        },
+        {
+          "id": "home",
+          "label": "Home",
+          "payload": "KEY_HOME",
+          "group": "navigation"
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "payload": "KEY_RETURNS",
+          "group": "navigation"
+        },
+        {
+          "id": "menu",
+          "label": "Menu",
+          "payload": "KEY_MENU",
+          "group": "navigation"
+        },
+        {
+          "id": "up",
+          "label": "Up",
+          "payload": "KEY_UP",
+          "group": "navigation"
+        },
+        {
+          "id": "down",
+          "label": "Down",
+          "payload": "KEY_DOWN",
+          "group": "navigation"
+        },
+        {
+          "id": "left",
+          "label": "Left",
+          "payload": "KEY_LEFT",
+          "group": "navigation"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "payload": "KEY_RIGHT",
+          "group": "navigation"
+        },
+        {
+          "id": "select",
+          "label": "OK",
+          "payload": "KEY_OK",
+          "group": "navigation"
+        },
+        {
+          "id": "exit",
+          "label": "Exit",
+          "payload": "KEY_EXIT",
+          "group": "navigation"
+        },
+        {
+          "id": "vol-down",
+          "label": "Volume −",
+          "payload": "KEY_VOLUMEDOWN",
+          "group": "volume"
+        },
+        {
+          "id": "vol-up",
+          "label": "Volume +",
+          "payload": "KEY_VOLUMEUP",
+          "group": "volume"
+        },
+        {
+          "id": "mute",
+          "label": "Mute",
+          "payload": "KEY_MUTE",
+          "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "KEY_CHANNELUP",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "KEY_CHANNELDOWN",
+          "group": "channel"
+        },
+        {
+          "id": "rev",
+          "label": "Rewind",
+          "payload": "KEY_BACK",
+          "group": "playback"
+        },
+        {
+          "id": "play",
+          "label": "Play",
+          "payload": "KEY_PLAY",
+          "group": "playback"
+        },
+        {
+          "id": "pause",
+          "label": "Pause",
+          "payload": "KEY_PAUSE",
+          "group": "playback"
+        },
+        {
+          "id": "stop",
+          "label": "Stop",
+          "payload": "KEY_STOP",
+          "group": "playback"
+        },
+        {
+          "id": "fwd",
+          "label": "Fast forward",
+          "payload": "KEY_FORWARDS",
+          "group": "playback"
+        },
+        {
+          "id": "input-hdmi1",
+          "label": "HDMI 1",
+          "payload": "source:HDMI 1",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi2",
+          "label": "HDMI 2",
+          "payload": "source:HDMI 2",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi3",
+          "label": "HDMI 3",
+          "payload": "source:HDMI 3",
+          "group": "input"
+        },
+        {
+          "id": "input-hdmi4",
+          "label": "HDMI 4",
+          "payload": "source:HDMI 4",
+          "group": "input"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "KEY_1",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "KEY_2",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "KEY_3",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "KEY_4",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "KEY_5",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "KEY_6",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "KEY_7",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "KEY_8",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "KEY_9",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "KEY_0",
+          "group": "number"
         }
       ]
     },
