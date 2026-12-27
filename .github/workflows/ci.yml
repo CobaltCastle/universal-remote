@@ -32,10 +32,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Unit tests (models, core and protocols, against simulated TVs on this machine)
-        run: ./gradlew :models:test :core:test :protocols:test
+        run: ./scripts/gradle_retry.sh :models:test :core:test :protocols:test
 
       - name: Android unit tests, lint, debug and release builds
-        run: ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+        run: ./scripts/gradle_retry.sh :app:testDebugUnitTest :app:lintRelease :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 
       - uses: actions/upload-artifact@v5
         if: always()
@@ -66,7 +66,7 @@ jobs:
 
       - name: Lockfiles are present and up to date
         run: |
-          ./gradlew resolveAndLockAll --write-locks
+          ./scripts/gradle_retry.sh resolveAndLockAll --write-locks
           if [ -n "$(git status --porcelain -- '*gradle.lockfile')" ]; then
             git status --porcelain -- '*gradle.lockfile'
             git diff -- '*gradle.lockfile' | head -100
@@ -77,8 +77,8 @@ jobs:
       - name: Dependency reports
         run: |
           mkdir -p build/audit
-          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > build/audit/app-releaseRuntimeClasspath.txt
-          ./gradlew -q :protocols:dependencies --configuration runtimeClasspath > build/audit/protocols-runtimeClasspath.txt
+          ./scripts/gradle_retry.sh -q :app:dependencies --configuration releaseRuntimeClasspath > build/audit/app-releaseRuntimeClasspath.txt
+          ./scripts/gradle_retry.sh -q :protocols:dependencies --configuration runtimeClasspath > build/audit/protocols-runtimeClasspath.txt
 
       - name: Known-vulnerability scan of shipped dependencies (OSV)
         run: |
@@ -112,9 +112,9 @@ jobs:
       - name: Resolve release dependency tree and merged manifest
         run: |
           mkdir -p build/privacy
-          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > build/privacy/app-release-deps.txt
-          ./gradlew -q :protocols:dependencies --configuration runtimeClasspath > build/privacy/protocols-deps.txt
-          ./gradlew :app:processReleaseMainManifest
+          ./scripts/gradle_retry.sh -q :app:dependencies --configuration releaseRuntimeClasspath > build/privacy/app-release-deps.txt
+          ./scripts/gradle_retry.sh -q :protocols:dependencies --configuration runtimeClasspath > build/privacy/protocols-deps.txt
+          ./scripts/gradle_retry.sh :app:processReleaseMainManifest
 
       - name: Verify no tracking or advertising libraries, permissions, destinations and logs
         run: |
@@ -148,7 +148,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build test APKs
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./scripts/gradle_retry.sh :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Run instrumented tests with Wi-Fi and mobile data off
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -161,7 +161,7 @@ jobs:
             adb shell svc wifi disable
             adb shell svc data disable
             adb shell pm list packages | grep -c com.google.android.gms || true
-            ./gradlew :app:connectedDebugAndroidTest
+            ./scripts/gradle_retry.sh :app:connectedDebugAndroidTest
       - uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -188,8 +188,8 @@ jobs:
       - name: Build twice from different directories and compare
         run: |
           cp -r first second-copy-at-another-path
-          (cd first && ./gradlew --no-build-cache :app:assembleRelease)
-          (cd second-copy-at-another-path && ./gradlew --no-build-cache :app:assembleRelease)
+          (cd first && ./scripts/gradle_retry.sh --no-build-cache :app:assembleRelease)
+          (cd second-copy-at-another-path && ./scripts/gradle_retry.sh --no-build-cache :app:assembleRelease)
           a=first/app/build/outputs/apk/release/app-release-unsigned.apk
           b=second-copy-at-another-path/app/build/outputs/apk/release/app-release-unsigned.apk
           sha256sum "$a" "$b"

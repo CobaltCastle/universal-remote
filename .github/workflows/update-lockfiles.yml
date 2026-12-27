@@ -18,8 +18,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew resolveAndLockAll --write-locks
-      - run: ./gradlew :app:kspDebugKotlin
+      - run: ./scripts/gradle_retry.sh resolveAndLockAll --write-locks
+      - run: ./scripts/gradle_retry.sh :app:kspDebugKotlin
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
