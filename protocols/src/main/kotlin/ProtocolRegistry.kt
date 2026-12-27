@@ -9,6 +9,8 @@ import io.github.rakiir.universalremote.core.net.LocalHttpClient
 import io.github.rakiir.universalremote.core.net.WakeOnLan
 import io.github.rakiir.universalremote.core.net.Waker
 import io.github.rakiir.universalremote.protocols.androidtv.AndroidTvDevice
+import io.github.rakiir.universalremote.protocols.bluetooth.BluetoothLink
+import io.github.rakiir.universalremote.protocols.bluetooth.BluetoothRemoteDevice
 import io.github.rakiir.universalremote.protocols.bravia.BraviaDevice
 import io.github.rakiir.universalremote.protocols.common.ConnectedDevice
 import io.github.rakiir.universalremote.protocols.common.NotPairedException
@@ -34,13 +36,15 @@ object Protocols {
     const val VIZIO_SMARTCAST = "vizio-smartcast"
     const val ANDROID_TV = "android-tv"
     const val HISENSE_VIDAA = "hisense-vidaa"
+    const val BLUETOOTH_HID = "bluetooth-hid"
 
     /** Protocol ids that have an implementation in this build. The catalog may only reference these. */
     val IMPLEMENTED = setOf(
         ROKU_ECP, GENERIC_HTTP, DEMO, SAMSUNG_TIZEN, LG_WEBOS, SONY_BRAVIA, VIZIO_SMARTCAST, ANDROID_TV, HISENSE_VIDAA,
+        BLUETOOTH_HID,
     )
 
-    /** How to pair, or null for protocols that need no pairing. Paired protocols store a [TvCredential]. */
+    /** How to pair over the network, or null for protocols that need no such pairing. Paired protocols store a [TvCredential]. */
     fun pairingMethod(protocolId: String): PairingMethod? = when (protocolId) {
         SAMSUNG_TIZEN, LG_WEBOS -> PairingMethod.APPROVE_ON_TV
         VIZIO_SMARTCAST, ANDROID_TV, HISENSE_VIDAA -> PairingMethod.PIN_FROM_TV
@@ -53,6 +57,7 @@ class ProtocolRegistry(
     private val http: LocalHttpClient = LocalHttpClient(),
     private val demo: DemoDevice = DemoDevice(),
     private val waker: Waker = WakeOnLan,
+    private val bluetooth: BluetoothLink = BluetoothLink.UNAVAILABLE,
 ) : RemoteDeviceFactory {
     /** Devices that hold a connection for a few seconds, so repeated presses are fast. */
     private val connected = mutableMapOf<Pair<String, LocalEndpoint>, Pair<DeviceConnection, ConnectedDevice>>()
@@ -80,6 +85,7 @@ class ProtocolRegistry(
         Protocols.VIZIO_SMARTCAST -> SmartCastDevice(requireEndpoint(connection), http, TvCredential.decode(connection.credential))
         Protocols.ANDROID_TV -> connected(connection) { endpoint, credential -> AndroidTvDevice(endpoint, credential) }
         Protocols.HISENSE_VIDAA -> connected(connection) { endpoint, credential -> VidaaDevice(endpoint, credential) }
+        Protocols.BLUETOOTH_HID -> BluetoothRemoteDevice(connection.bluetoothAddress, bluetooth)
         else -> throw UnsupportedProtocolException(connection.protocolId)
     }
 

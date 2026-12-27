@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.rakiir.universalremote.AppContainer
 import io.github.rakiir.universalremote.UniversalRemoteApp
+import io.github.rakiir.universalremote.bluetooth.BluetoothHost
+import io.github.rakiir.universalremote.bluetooth.BluetoothReadiness
 import io.github.rakiir.universalremote.core.CommandResult
 import io.github.rakiir.universalremote.core.backup.BackupDocument
 import io.github.rakiir.universalremote.core.backup.PasswordCrypto
@@ -25,6 +27,7 @@ import io.github.rakiir.universalremote.models.Device
 import io.github.rakiir.universalremote.models.DiscoveredDevice
 import io.github.rakiir.universalremote.models.RemoteCommand
 import io.github.rakiir.universalremote.protocols.Protocols
+import io.github.rakiir.universalremote.protocols.bluetooth.BluetoothException
 import io.github.rakiir.universalremote.protocols.common.PairingResult
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -179,6 +182,44 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         codeRequest?.let { request -> viewModelScope.launch { request.cancel() } }
         codeRequest = null
         _pairing.value = PairingState.Idle
+    }
+
+    // ---- Bluetooth ------------------------------------------------------
+
+    private val _bluetooth = MutableStateFlow(c.bluetooth.readiness())
+    val bluetooth: StateFlow<BluetoothReadiness> = _bluetooth.asStateFlow()
+
+    fun bluetoothHosts(): Flow<List<BluetoothHost>> = c.bluetooth.hosts()
+    fun bluetoothPhoneName(): String? = c.bluetooth.phoneName()
+
+    /** Checks again what is missing. If nothing is, the TV can find this phone as a remote from now on. */
+    fun refreshBluetooth() {
+        _bluetooth.value = c.bluetooth.readiness()
+        if (_pairing.value == PairingState.Working || _pairing.value == PairingState.Done) return
+        cancelPairing()
+        if (_bluetooth.value != BluetoothReadiness.READY) return
+        pairingJob = viewModelScope.launch {
+            try {
+                c.bluetooth.prepare()
+            } catch (e: BluetoothException) {
+                _pairing.value = PairingState.Failed(e.message.orEmpty())
+            }
+        }
+    }
+
+    /** Connects to the paired device the user picked and remembers it for [device]. */
+    fun chooseBluetoothHost(device: Device, address: String) {
+        cancelPairing()
+        _pairing.value = PairingState.Working
+        pairingJob = viewModelScope.launch {
+            _pairing.value = try {
+                c.bluetooth.connect(address)
+                c.devices.bluetoothPaired(device.id, address)
+                PairingState.Done
+            } catch (e: BluetoothException) {
+                PairingState.Failed(e.message.orEmpty())
+            }
+        }
     }
 
     // ---- Discovery ------------------------------------------------------

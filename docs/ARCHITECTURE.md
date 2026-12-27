@@ -26,13 +26,14 @@ core/       Pure Kotlin/JVM. No Android dependency, testable anywhere.
             discovery/  SSDP request/response handling, UPnP description parsing
             backup/     Versioned backup format, PBKDF2 + AES-GCM password encryption
             log/        Secret redaction
-protocols/  Pure Kotlin/JVM. One folder per protocol: androidtv, bravia, generic,
-            roku, samsung, smartcast, vidaa, webos. ProtocolRegistry creates
+protocols/  Pure Kotlin/JVM. One folder per protocol: androidtv, bluetooth, bravia,
+            generic, roku, samsung, smartcast, vidaa, webos. ProtocolRegistry creates
             devices, TvPairing pairs them.
 app/        Android application
             data/       Room database, DAOs, DataStore preferences, catalog seeding
             security/   Android Keystore credential store
             discovery/  NsdManager (mDNS) on the device
+            bluetooth/  acts as a Bluetooth remote through Android's HID device profile
             backup/     Export/import through the Storage Access Framework
             ui/         Compose screens: DeviceSelection, RemoteControl, Settings, ...
 ```
@@ -113,6 +114,22 @@ refuses every other key before any credential is sent. The pin and the pairing
 secret are stored together in the encrypted credential.
 
 Connections that a TV needs open are closed after 20 seconds without a command.
+
+## Bluetooth
+
+The phone presents itself as a standard HID keyboard with media keys
+(`HidDescriptor`), through Android's public `BluetoothHidDevice` API (Android 9
+and newer). `protocols/bluetooth` turns a command into key reports and is tested
+without a radio; `app/bluetooth` implements its `BluetoothLink`.
+
+- The app never scans. The TV searches for the phone, which is visible only
+  after the user confirms Android's own dialog, for two minutes.
+- Pairing keys are kept by Android, not by the app. The app stores only the
+  TV's Bluetooth address, in the device's `host` field. It is part of a backup,
+  but another phone has to be paired again.
+- The registration ends when the app leaves the screen (`MainActivity.onStop`;
+  Android enforces it too), so the phone is never a remote in the background.
+- Bluetooth addresses are not logged.
 
 ## Privacy controls
 

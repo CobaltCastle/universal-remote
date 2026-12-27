@@ -1,5 +1,6 @@
 package io.github.rakiir.universalremote.core
 
+import io.github.rakiir.universalremote.core.bluetooth.BluetoothAddress
 import io.github.rakiir.universalremote.core.net.LocalNetworkPolicy
 import io.github.rakiir.universalremote.models.Device
 import io.github.rakiir.universalremote.models.catalog.ProtocolDefinition
@@ -53,6 +54,10 @@ class DeviceManager(
         if (device.name.isBlank()) return "Give the device a name"
         val definition = protocol(device.protocolId) ?: return "Unknown protocol"
         if (definition.transport == Transport.MOCK) return null
+        if (definition.transport == Transport.BLUETOOTH) {
+            // The address is unknown until the user has paired the phone with the TV.
+            return if (device.host?.let(BluetoothAddress::isValid) == false) "That is not a Bluetooth address" else null
+        }
         val host = device.host?.trim().orEmpty()
         if (host.isEmpty()) return "Enter the device's IP address or local host name"
         if (!LocalNetworkPolicy.isIpLiteral(host) && !LocalNetworkPolicy.isLocalHostname(host)) {
@@ -70,8 +75,18 @@ class DeviceManager(
     /** Removes the device with its own commands and credential. Remotes and activities are kept. */
     suspend fun delete(id: String) = store.delete(id)
 
-    suspend fun needsPairing(device: Device): Boolean =
-        protocol(device.protocolId)?.requiresCredentials == true && !credentials.has(device.id)
+    suspend fun needsPairing(device: Device): Boolean {
+        val definition = protocol(device.protocolId) ?: return false
+        if (definition.transport == Transport.BLUETOOTH) return device.host == null
+        return definition.requiresCredentials && !credentials.has(device.id)
+    }
+
+    /** Remembers which paired Bluetooth device this is. Android itself keeps the pairing keys. */
+    suspend fun bluetoothPaired(deviceId: String, address: String) {
+        require(BluetoothAddress.isValid(address))
+        val device = store.get(deviceId) ?: return
+        store.save(device.copy(host = address, port = null, useTls = false))
+    }
 
     /** Stores the result of pairing: the port that worked and the access the TV granted. */
     suspend fun paired(deviceId: String, port: Int, useTls: Boolean, credential: String) {

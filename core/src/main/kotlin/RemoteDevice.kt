@@ -7,7 +7,7 @@ sealed interface CommandResult {
     data class Failure(val reason: String) : CommandResult
 }
 
-/** A device that can receive commands. Implementations talk only to [LocalEndpoint]s. */
+/** A device that can receive commands. Implementations talk only to [LocalEndpoint]s or a paired Bluetooth device. */
 fun interface RemoteDevice {
     suspend fun send(payload: String): CommandResult
 }
@@ -17,6 +17,8 @@ data class DeviceConnection(
     val protocolId: String,
     val endpoint: LocalEndpoint?,
     val credential: String? = null,
+    /** Set instead of [endpoint] for devices controlled over Bluetooth. */
+    val bluetoothAddress: String? = null,
 ) {
     override fun toString() = "DeviceConnection($protocolId, $endpoint)"
 }

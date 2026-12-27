@@ -31,6 +31,12 @@ class MainActivity : ComponentActivity() {
             AppTheme(settings.themeMode) { UniversalRemoteRoot(viewModel) }
         }
     }
+
+    /** The phone is a Bluetooth remote only while the app is on the screen. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) (application as UniversalRemoteApp).container.bluetooth.release()
+    }
 }
 
 @Composable

@@ -2,6 +2,7 @@ package io.github.rakiir.universalremote
 
 import android.content.Context
 import io.github.rakiir.universalremote.backup.BackupManager
+import io.github.rakiir.universalremote.bluetooth.BluetoothRemote
 import io.github.rakiir.universalremote.core.CommandManager
 import io.github.rakiir.universalremote.core.DeviceDiscovery
 import io.github.rakiir.universalremote.core.DeviceManager
@@ -24,9 +25,10 @@ class AppContainer(context: Context) {
     val catalog = CatalogRepository(appContext, database, preferences)
     val credentials = CredentialStore(database.credentials())
     val httpClient = LocalHttpClient()
+    val bluetooth = BluetoothRemote(appContext)
     private val deviceStore = RoomDeviceStore(database.devices())
     val devices = DeviceManager(deviceStore, credentials, catalog::protocol)
-    val commands = CommandManager(deviceStore, credentials, ProtocolRegistry(httpClient), log = { AppLog.w(it) })
+    val commands = CommandManager(deviceStore, credentials, ProtocolRegistry(httpClient, bluetooth = bluetooth), log = { AppLog.w(it) })
     val pairing = TvPairing(httpClient)
     val nsd = NsdBrowser(appContext)
     val discovery = DeviceDiscovery(httpClient, nsd)

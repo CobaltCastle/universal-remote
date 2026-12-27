@@ -2,8 +2,16 @@
   "_comment": "Privacy rules enforced by scripts/verify_privacy.py in CI and before every release. Changing this file needs a reviewed justification in the pull request.",
   "allowed_permissions": [
     "android.permission.INTERNET",
-    "android.permission.ACCESS_NETWORK_STATE"
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.BLUETOOTH_ADVERTISE",
+    "android.permission.BLUETOOTH",
+    "android.permission.BLUETOOTH_ADMIN"
   ],
+  "legacy_permissions_max_sdk": {
+    "android.permission.BLUETOOTH": 30,
+    "android.permission.BLUETOOTH_ADMIN": 30
+  },
   "allowed_permission_suffixes": [
     ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
   ],

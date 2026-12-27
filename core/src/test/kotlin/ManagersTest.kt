@@ -33,7 +33,7 @@ class ManagersTest {
     }
     private val protocols = listOf("brand-a", "brand-b").map {
         ProtocolDefinition(it, it, Transport.WEBSOCKET, 3001, requiresCredentials = true, description = "")
-    }
+    } + ProtocolDefinition("bt", "bt", Transport.BLUETOOTH, description = "")
     private val manager = DeviceManager(store, credentials) { id -> protocols.firstOrNull { it.id == id } }
     private val tv = Device("1", "TV", "tv", "brand-a", host = "192.168.1.20", port = 3000)
 
@@ -61,6 +61,24 @@ class ManagersTest {
         )
         invalid.forEach { assertNotNull("$it", manager.save(it)) }
         assertNull(store.get("1"))
+    }
+
+    @Test fun bluetoothDevicesNeedNoNetworkAddress() = runBlocking {
+        val connections = mutableListOf<DeviceConnection>()
+        val commands = CommandManager(store, credentials, { connection, _ ->
+            connections += connection
+            RemoteDevice { CommandResult.Success }
+        })
+        val bluetooth = tv.copy(protocolId = "bt", host = null, port = null)
+        assertNull(manager.save(bluetooth))
+        assertTrue(manager.needsPairing(bluetooth))
+        manager.bluetoothPaired("1", "AA:BB:CC:DD:EE:FF")
+        assertFalse(manager.needsPairing(store.get("1")!!))
+        commands.send("1", "HOME")
+        assertEquals(DeviceConnection("bt", null, null, "AA:BB:CC:DD:EE:FF"), connections.single())
+
+        assertNotNull(manager.save(bluetooth.copy(host = "192.168.1.20")))
+        assertNotNull("a network TV needs a network address", manager.save(tv.copy(host = "AA:BB:CC:DD:EE:FF")))
     }
 
     @Test fun commandsReachTheDeviceAndRenewedCredentialsAreKept() = runBlocking {
