@@ -162,6 +162,14 @@ jobs:
             adb shell svc data disable
             adb shell pm list packages | grep -c com.google.android.gms || true
             ./gradlew :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: device-test-results
+          path: |
+            app/build/reports/androidTests
+            app/build/outputs/connected_android_test_additional_output
+          if-no-files-found: ignore
 
   reproducible-build:
     name: "Verification: reproducible release build"
