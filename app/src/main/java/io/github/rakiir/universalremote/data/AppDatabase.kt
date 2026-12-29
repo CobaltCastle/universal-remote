@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CatalogProtocolEntity::class, CatalogCategoryEntity::class, CatalogManufacturerEntity::class,
         CatalogModelEntity::class, CatalogCommandEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -71,6 +71,19 @@ abstract class AppDatabase : RoomDatabase() {
             ).forEach(db::execSQL)
         }
 
+        /**
+         * Buttons get a place, a shape and a color. Existing buttons have no place yet: how
+         * large they are depends on their text, so the screen arranges them when it first shows them.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = listOf(
+                "`x` REAL", "`y` REAL", "`shape` TEXT NOT NULL DEFAULT 'pill'", "`rotation` INTEGER NOT NULL DEFAULT 0",
+                "`color` TEXT NOT NULL DEFAULT 'default'", "`groupId` TEXT", "`commandName` TEXT",
+            ).forEach { db.execSQL("ALTER TABLE `remote_buttons` ADD COLUMN $it") }
+        }
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+
         fun create(context: Context, inMemory: Boolean = false): AppDatabase {
             val builder = if (inMemory) {
                 Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
@@ -79,7 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
             // Room enables SQLite foreign keys because the entities declare them,
             // so the ON DELETE rules in Entities.kt are enforced.
-            return builder.addMigrations(MIGRATION_1_2).build()
+            return builder.addMigrations(*MIGRATIONS).build()
         }
     }
 }

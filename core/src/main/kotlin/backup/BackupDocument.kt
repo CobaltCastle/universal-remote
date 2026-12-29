@@ -1,5 +1,7 @@
 package io.github.rakiir.universalremote.core.backup
 
+import io.github.rakiir.universalremote.models.layout.ButtonColor
+import io.github.rakiir.universalremote.models.layout.ButtonShape
 import kotlinx.serialization.Serializable
 
 /**
@@ -70,6 +72,7 @@ data class RemoteLayoutBackup(
     val id: String,
     val name: String,
     val deviceId: String? = null,
+    /** Only used to arrange buttons without a place, from before they could be moved freely. */
     val columns: Int = 3,
     val favorite: Boolean = false,
     val buttons: List<RemoteButtonBackup> = emptyList(),
@@ -82,6 +85,14 @@ data class RemoteButtonBackup(
     val label: String,
     val deviceId: String?,
     val commandPayload: String,
+    /** The center of the button, or null in backups from before buttons could be moved freely. */
+    val x: Float? = null,
+    val y: Float? = null,
+    val shape: String = ButtonShape.DEFAULT.id,
+    val rotation: Int = 0,
+    val color: String = ButtonColor.DEFAULT.id,
+    val groupId: String? = null,
+    val commandName: String? = null,
 )
 
 @Serializable

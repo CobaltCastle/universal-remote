@@ -1,9 +1,12 @@
 package io.github.rakiir.universalremote.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import io.github.rakiir.universalremote.models.layout.ButtonColor
+import io.github.rakiir.universalremote.models.layout.ButtonShape
 
 // ---- User configuration -------------------------------------------------
 // Ids are random UUID strings so backups from several phones can be merged.
@@ -83,6 +86,7 @@ data class RemoteLayoutEntity(
     @PrimaryKey val id: String,
     val name: String,
     val deviceId: String? = null,
+    /** Only used to arrange buttons that have no place yet, from before they could be moved freely. */
     val columns: Int = 3,
     val favorite: Boolean = false,
 )
@@ -101,7 +105,19 @@ data class RemoteButtonEntity(
     val position: Int,
     val label: String,
     val deviceId: String?,
+    /** Empty for the caption of a button group, which does nothing. */
     val commandPayload: String,
+    /** The center of the button on the canvas (see RemoteCanvas), or null if it was not placed yet. */
+    val x: Float? = null,
+    val y: Float? = null,
+    /** Ids of ButtonShape and ButtonColor. */
+    @ColumnInfo(defaultValue = "pill") val shape: String = ButtonShape.DEFAULT.id,
+    @ColumnInfo(defaultValue = "0") val rotation: Int = 0,
+    @ColumnInfo(defaultValue = "default") val color: String = ButtonColor.DEFAULT.id,
+    /** Buttons of the same group are moved, recolored and deleted together. */
+    val groupId: String? = null,
+    /** What the button does, for when [label] is only a symbol or was changed. */
+    val commandName: String? = null,
 )
 
 @Entity(tableName = "activities")

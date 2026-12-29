@@ -115,7 +115,7 @@ The UI and `CommandManager` know only `RemoteDriver` (`connect`, `disconnect`,
 | Connections: protocol, address, infrared profile, cached discovery metadata | `device_connections` |
 | Serial numbers and other identifiers a device is recognised by | `device_identifiers` |
 | User-defined commands | `device_commands` |
-| Custom remote layouts and buttons | `remote_layouts`, `remote_buttons` |
+| Custom remote layouts and buttons with their place, shape and color | `remote_layouts`, `remote_buttons`; shapes, snapping and groups are in `models/layout` |
 | Activities (macros) and their steps | `activities`, `activity_steps` |
 | Favorites | `favorite` column on devices, remotes and activities |
 | Credentials, one per connection | `credentials`, AES-256-GCM ciphertext; the key is a non-exportable Android Keystore key |

@@ -84,11 +84,10 @@ interface RemoteDao {
 
     @Upsert suspend fun upsertLayout(layout: RemoteLayoutEntity)
     @Upsert suspend fun upsertLayouts(layouts: List<RemoteLayoutEntity>)
-    @Upsert suspend fun upsertButton(button: RemoteButtonEntity)
     @Upsert suspend fun upsertButtons(buttons: List<RemoteButtonEntity>)
 
     @Query("DELETE FROM remote_layouts WHERE id = :id") suspend fun deleteLayout(id: String)
-    @Query("DELETE FROM remote_buttons WHERE id = :id") suspend fun deleteButton(id: String)
+    @Query("DELETE FROM remote_buttons WHERE id IN (:ids)") suspend fun deleteButtons(ids: List<String>)
 }
 
 @Dao

@@ -367,13 +367,9 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun updateRemote(layout: RemoteLayoutEntity) = viewModelScope.launch { c.database.remotes().upsertLayout(layout) }
     fun deleteRemote(id: String) = viewModelScope.launch { c.database.remotes().deleteLayout(id) }
 
-    fun addButton(layoutId: String, position: Int, device: Device, command: RemoteCommand) = viewModelScope.launch {
-        c.database.remotes().upsertButton(
-            RemoteButtonEntity(UUID.randomUUID().toString(), layoutId, position, command.label, device.id, command.payload),
-        )
-    }
-
-    fun deleteButton(id: String) = viewModelScope.launch { c.database.remotes().deleteButton(id) }
+    /** Adds buttons or saves changes to them. */
+    fun saveButtons(buttons: List<RemoteButtonEntity>) = viewModelScope.launch { c.database.remotes().upsertButtons(buttons) }
+    fun deleteButtons(ids: List<String>) = viewModelScope.launch { c.database.remotes().deleteButtons(ids) }
 
     // ---- Activities -------------------------------------------------------
 
