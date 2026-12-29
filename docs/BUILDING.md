@@ -46,9 +46,14 @@ The build never reads key material from the repository.
 release with a new `v*` tag is published from the GitHub website (Releases >
 Draft a new release; works from a phone). It runs the full
 CI and verification stage, re-runs the privacy checklist, builds the unsigned
-APK, signs it with `apksigner`, and publishes:
+APK, signs it with `apksigner`, and publishes the files below. Pre-releases get
+the same files. A release made on the website shows only the source code until
+this has finished, about 10 minutes later. Downloads that fail are tried again
+(`scripts/gradle_retry.sh`); if the run still fails, open it under **Actions**
+and choose **Re-run failed jobs**.
 
-- `universal-remote.apk` (stable name used by the README download link)
+
+- `universal-remote.apk`
 - `universal-remote-<tag>.apk`
 - `universal-remote-unsigned.apk` (for reproducibility checks)
 - `SHA256SUMS`, `RELEASE_CHECKLIST.md`, `release-dependencies.txt`

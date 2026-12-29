@@ -2,7 +2,7 @@
 
 A universal remote application for Android. No ads, bloatware, spyware, or credit card required. Just a free universal remote application.
 
-**[⬇ Download the latest APK](https://github.com/Rakiir/universal-remote/releases/latest/download/universal-remote.apk)** · [All releases](https://github.com/Rakiir/universal-remote/releases/latest) · [Checksums](https://github.com/Rakiir/universal-remote/releases/latest/download/SHA256SUMS)
+**[⬇ Download the APK](https://github.com/Rakiir/universal-remote/releases)**: open the newest release and choose `universal-remote.apk` under Assets. If it only lists source code, the APK is still being built; look again in about 10 minutes.
 
 Universal Remote is free of charge for personal, non-commercial use, and its source code is public ([Personal Use, Non-Commercial License](LICENSE)). You install it, it works. There is nothing to sign up for and nothing to connect to except the devices in your home.
 
@@ -116,7 +116,7 @@ Newer Android versions can also restrict access to the local network itself. If 
 
 > Early releases are signed with a public **test key** while the real release key is being set up. They install and update normally, but when the project switches to its real key you will need to uninstall the app once (export your configuration in Settings first, then import it again). See [docs/BUILDING.md](docs/BUILDING.md#github-releases).
 
-1. Download [universal-remote.apk](https://github.com/Rakiir/universal-remote/releases/latest/download/universal-remote.apk) from the latest release.
+1. Download `universal-remote.apk` from the newest [release](https://github.com/Rakiir/universal-remote/releases). Test versions are marked as pre-releases and have an APK too.
 2. Optionally verify it: `sha256sum universal-remote.apk` and compare with `SHA256SUMS` in the same release.
 3. Open it on your phone and allow installing from your browser or file manager when Android asks.
 

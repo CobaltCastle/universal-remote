@@ -10,7 +10,9 @@ name: Release
 # RELEASE_SIGNING to "true".
 #
 # A release can be started by pushing a tag or by publishing a release with a
-# new tag from the GitHub website (works from a phone).
+# new tag from the GitHub website (works from a phone). Pre-releases are built
+# the same way. The APK is attached when all checks have passed, about 10
+# minutes later; until then the release shows only the source code.
 #
 # Secrets used when signing is on (Settings > Secrets and variables > Actions):
 #   UR_KEYSTORE_BASE64   base64 of the release keystore (.jks)
@@ -57,13 +59,13 @@ jobs:
       - name: Privacy release checklist (must pass)
         run: |
           mkdir -p dist
-          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > dist/release-dependencies.txt
-          ./gradlew :app:processReleaseMainManifest
+          ./scripts/gradle_retry.sh -q :app:dependencies --configuration releaseRuntimeClasspath > dist/release-dependencies.txt
+          ./scripts/gradle_retry.sh :app:processReleaseMainManifest
           python3 scripts/verify_privacy.py --deps-report dist/release-dependencies.txt --checklist dist/RELEASE_CHECKLIST.md
 
       - name: Build unsigned release APK
         # The tag (v1.2.3) sets versionName 1.2.3 and its versionCode.
-        run: ./gradlew --no-build-cache -PappVersion="${GITHUB_REF_NAME#v}" :app:assembleRelease
+        run: ./scripts/gradle_retry.sh --no-build-cache -PappVersion="${GITHUB_REF_NAME#v}" :app:assembleRelease
 
       - name: Sign with the public test key (real signing turned off)
         if: env.RELEASE_SIGNING != 'true'
