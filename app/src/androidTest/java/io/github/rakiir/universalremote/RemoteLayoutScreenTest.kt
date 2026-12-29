@@ -55,14 +55,16 @@ class RemoteLayoutScreenTest {
         tap("Layout test")
         waitFor("a place for the old button") { button("Mute")?.x }
         tap("Edit")
+        // Until then a tap on a button would press it.
+        waitFor("the editor") { find("Done") }
 
         tap("Mute")
         tap("Triangle")
         tap("Rotate clockwise")
         tap("Rotate clockwise")
         tap("Rotate counterclockwise")
-        tap("Purple")
-        waitFor("the new look") { button("Mute")?.takeIf { it.shape == "triangle" && it.rotation == 45 && it.color == "purple" } }
+        tap("Blue")
+        waitFor("the new look") { button("Mute")?.takeIf { it.shape == "triangle" && it.rotation == 45 && it.color == "blue" } }
 
         tap("+ Group")
         tap("Direction pad")
@@ -71,7 +73,7 @@ class RemoteLayoutScreenTest {
         screenshot("layout-edit")
 
         val before = buttons().associateBy { it.id }
-        drag("OK", 0, 400)
+        drag("OK", 0, instrumentation.targetContext.resources.displayMetrics.heightPixels / 6)
         val after = waitFor("the group in its new place") { buttons().takeIf { it.first { b -> b.label == "OK" }.y != before.values.first { b -> b.label == "OK" }.y } }
         // The group moved as one, and only the group.
         val moves = after.groupBy { it.groupId }.mapValues { (_, members) -> members.map { Math.round(it.y!! - before.getValue(it.id).y!!) }.toSet() }
@@ -87,7 +89,7 @@ class RemoteLayoutScreenTest {
     private fun buttons() = runBlocking { remotes.allButtons() }.filter { it.layoutId == LAYOUT }
     private fun button(label: String) = buttons().firstOrNull { it.label == label }
 
-    private fun find(name: String): AccessibilityNodeInfo? {
+    private fun nodes(): List<AccessibilityNodeInfo> {
         val all = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo?) {
             if (node == null) return
@@ -95,10 +97,13 @@ class RemoteLayoutScreenTest {
             for (i in 0 until node.childCount) visit(node.getChild(i))
         }
         visit(screen.rootInActiveWindow)
-        return all.firstNotNullOfOrNull { found ->
-            if (found.text?.toString() != name && found.contentDescription?.toString() != name) null
-            else generateSequence(found) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
-        }
+        return all
+    }
+
+    /** What can be tapped and has this text or description. */
+    private fun find(name: String): AccessibilityNodeInfo? = nodes().firstNotNullOfOrNull { found ->
+        if (found.text?.toString() != name && found.contentDescription?.toString() != name) null
+        else generateSequence(found) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
     }
 
     private fun tap(name: String) {
@@ -126,7 +131,7 @@ class RemoteLayoutScreenTest {
             look()?.let { return it }
             if (SystemClock.uptimeMillis() > end) {
                 screenshot("layout-failure")
-                throw AssertionError("Not found: $what. Buttons: ${buttons()}")
+                throw AssertionError("Not found: $what. On the screen: ${nodes().mapNotNull { it.contentDescription ?: it.text }}. Buttons: ${buttons()}")
             }
             SystemClock.sleep(100)
         }
