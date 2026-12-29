@@ -65,6 +65,7 @@ class RemoteLayoutScreenTest {
         tap("Rotate counterclockwise")
         tap("Blue")
         waitFor("the new look") { button("Mute")?.takeIf { it.shape == "triangle" && it.rotation == 45 && it.color == "blue" } }
+        waitFor("the new rotation on the screen") { nodes().firstOrNull { it.text?.toString() == "45°" } }
 
         tap("+ Group")
         tap("Direction pad")

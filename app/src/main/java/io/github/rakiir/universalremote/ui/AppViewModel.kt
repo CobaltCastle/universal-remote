@@ -52,6 +52,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Where pairing with a TV stands, for the pairing screen. */
@@ -367,8 +369,12 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun updateRemote(layout: RemoteLayoutEntity) = viewModelScope.launch { c.database.remotes().upsertLayout(layout) }
     fun deleteRemote(id: String) = viewModelScope.launch { c.database.remotes().deleteLayout(id) }
 
-    /** Adds buttons or saves changes to them. */
-    fun saveButtons(buttons: List<RemoteButtonEntity>) = viewModelScope.launch { c.database.remotes().upsertButtons(buttons) }
+    private val buttonWrites = Mutex()
+
+    /** Adds buttons or saves changes to them. One write at a time, so that the last change is the one that stays. */
+    fun saveButtons(buttons: List<RemoteButtonEntity>) = viewModelScope.launch {
+        buttonWrites.withLock { c.database.remotes().upsertButtons(buttons) }
+    }
     fun deleteButtons(ids: List<String>) = viewModelScope.launch { c.database.remotes().deleteButtons(ids) }
 
     // ---- Activities -------------------------------------------------------

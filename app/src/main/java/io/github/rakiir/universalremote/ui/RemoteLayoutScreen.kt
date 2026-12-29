@@ -106,11 +106,12 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
 
     // Changes count from the moment they are made, not only once they come back from the
     // database, so that quick taps build on each other and a dropped button does not jump back.
-    var pending by remember { mutableStateOf(emptyMap<String, RemoteButtonEntity>()) }
-    LaunchedEffect(stored) { pending = pending.filter { (id, button) -> stored.any { it.id == id && it != button } } }
-    val buttons = remember(stored, pending) { stored.map { pending[it.id] ?: it } }
+    // They are kept while the screen is open: nothing else changes these buttons, and what the
+    // database reports in between can be older than the last tap.
+    var changes by remember { mutableStateOf(emptyMap<String, RemoteButtonEntity>()) }
+    val buttons = remember(stored, changes) { stored.map { changes[it.id] ?: it } }
     fun save(changed: List<RemoteButtonEntity>) {
-        pending = pending + changed.associateBy { it.id }
+        changes = changes + changed.associateBy { it.id }
         vm.saveButtons(changed)
     }
     fun savePlaces(changed: List<PlacedButton>) = save(changed.map { it.button.copy(x = it.center.x, y = it.center.y) })
