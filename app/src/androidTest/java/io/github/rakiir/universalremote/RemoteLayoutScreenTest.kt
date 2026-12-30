@@ -90,17 +90,7 @@ class RemoteLayoutScreenTest {
     private fun buttons() = runBlocking { remotes.allButtons() }.filter { it.layoutId == LAYOUT }
     private fun button(label: String) = buttons().firstOrNull { it.label == label }
 
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = mutableListOf<AccessibilityNodeInfo>()
-        fun visit(node: AccessibilityNodeInfo?) {
-            // Not from Android's cache, which can lag behind the screen.
-            if (node == null || !node.refresh()) return
-            all += node
-            for (i in 0 until node.childCount) visit(node.getChild(i))
-        }
-        visit(screen.rootInActiveWindow)
-        return all
-    }
+    private fun nodes() = screen.nodes()
 
     /** What can be tapped and has this text or description. */
     private fun find(name: String): AccessibilityNodeInfo? = nodes().firstNotNullOfOrNull { found ->
