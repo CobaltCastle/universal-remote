@@ -26,6 +26,10 @@ import io.github.rakiir.universalremote.models.Device
 import io.github.rakiir.universalremote.models.DeviceIdentifier
 import io.github.rakiir.universalremote.models.IdentifierKind
 import io.github.rakiir.universalremote.models.SavedConnection
+import io.github.rakiir.universalremote.models.layout.ButtonColor
+import io.github.rakiir.universalremote.models.layout.ButtonShape
+import io.github.rakiir.universalremote.models.layout.RemoteCanvas
+import io.github.rakiir.universalremote.models.layout.Rotation
 import io.github.rakiir.universalremote.security.CredentialStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,7 +77,10 @@ class BackupManager(
             },
             remotes = db.remotes().allLayouts().map { l ->
                 RemoteLayoutBackup(l.id, l.name, l.deviceId, l.columns, l.favorite,
-                    buttons[l.id].orEmpty().map { RemoteButtonBackup(it.id, it.position, it.label, it.deviceId, it.commandPayload) })
+                    buttons[l.id].orEmpty().map {
+                        RemoteButtonBackup(it.id, it.position, it.label, it.deviceId, it.commandPayload,
+                            it.x, it.y, it.shape, it.rotation, it.color, it.groupId, it.commandName)
+                    })
             },
             activities = db.activities().allActivities().map { a ->
                 ActivityBackup(a.id, a.name, a.favorite,
@@ -129,7 +136,11 @@ class BackupManager(
                 RemoteLayoutEntity(it.id, it.name, ref(it.deviceId), it.columns.coerceIn(1, 6), it.favorite)
             })
             db.remotes().upsertButtons(document.remotes.flatMap { l ->
-                l.buttons.map { RemoteButtonEntity(it.id, l.id, it.position, it.label, ref(it.deviceId), it.commandPayload) }
+                l.buttons.map {
+                    RemoteButtonEntity(it.id, l.id, it.position, it.label, ref(it.deviceId), it.commandPayload,
+                        it.x?.coerceIn(0f, RemoteCanvas.WIDTH), it.y?.coerceIn(0f, RemoteCanvas.MAX_HEIGHT),
+                        ButtonShape.of(it.shape).id, Rotation.normalize(it.rotation), ButtonColor.of(it.color).id, it.groupId, it.commandName)
+                }
             })
             db.activities().upsertActivities(document.activities.map { ActivityEntity(it.id, it.name, it.favorite) })
             db.activities().upsertSteps(document.activities.flatMap { a ->

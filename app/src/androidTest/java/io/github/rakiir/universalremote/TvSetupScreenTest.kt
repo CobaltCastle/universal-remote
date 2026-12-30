@@ -107,16 +107,7 @@ class TvSetupScreenTest {
 
     // The accessibility tree, without a further test library.
 
-    private fun nodes(): List<AccessibilityNodeInfo> {
-        val all = mutableListOf<AccessibilityNodeInfo>()
-        fun visit(node: AccessibilityNodeInfo?) {
-            if (node == null) return
-            all += node
-            for (i in 0 until node.childCount) visit(node.getChild(i))
-        }
-        visit(screen.rootInActiveWindow)
-        return all
-    }
+    private fun nodes() = screen.nodes()
 
     private fun <T : Any> waitFor(what: String, look: () -> T?): T {
         val end = SystemClock.uptimeMillis() + TIMEOUT_MILLIS

@@ -69,7 +69,7 @@ class OfflinePersistenceTest {
         db.remotes().upsertLayout(RemoteLayoutEntity("r1", "Movie night", deviceId = "tv"))
         db.remotes().upsertButtons(listOf(
             RemoteButtonEntity("b1", "r1", 0, "Home", "tv", "Home"),
-            RemoteButtonEntity("b2", "r1", 1, "Amp power", "amp", "POST /power"),
+            RemoteButtonEntity("b2", "r1", 1, "Amp power", "amp", "POST /power", 96f, 48f, "triangle", 135, "cyan", "g1", "Power"),
         ))
         db.activities().upsertActivity(ActivityEntity("a1", "Watch TV"))
         db.activities().upsertSteps(listOf(
@@ -139,7 +139,7 @@ class OfflinePersistenceTest {
             old.execSQL("INSERT INTO remote_layouts (id, name, deviceId, columns, favorite) VALUES ('r1', 'Movie night', 'amp', 3, 0)")
             old.execSQL("INSERT INTO credentials (deviceId, iv, ciphertext) VALUES ('amp', ?, ?)", arrayOf<Any>(secret.iv, secret.ciphertext))
         }
-        db = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(AppDatabase.MIGRATION_1_2).build()
+        db = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(*AppDatabase.MIGRATIONS).build()
 
         val expected = Device("amp", "Amp", "audio", "generic", "custom-http", favorite = true, createdAtEpochMillis = 2)
             .with(SavedConnection("amp", "generic-http", "192.168.1.30", 80, useTls = true))
@@ -151,6 +151,19 @@ class OfflinePersistenceTest {
         db.devices().delete("amp")
         assertNull(db.credentials().get("amp"))
         assertNull(db.remotes().allLayouts().single().deviceId)
+    }
+
+    /** Buttons made before they could be moved freely are kept, and wait for the screen to arrange them. */
+    @Test fun databaseVersion2IsMigrated() = runTest {
+        db.close()
+        context.deleteDatabase(dbName)
+        MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AppDatabase::class.java).createDatabase(dbName, 2).use { old ->
+            old.execSQL("INSERT INTO remote_layouts (id, name, columns, favorite) VALUES ('r1', 'Movie night', 2, 0)")
+            old.execSQL("INSERT INTO remote_buttons (id, layoutId, position, label, commandPayload) VALUES ('b1', 'r1', 0, 'Home', 'Home')")
+        }
+        db = Room.databaseBuilder(context, AppDatabase::class.java, dbName).addMigrations(*AppDatabase.MIGRATIONS).build()
+        assertEquals(RemoteButtonEntity("b1", "r1", 0, "Home", null, "Home"), db.remotes().allButtons().single())
+        assertEquals(2, db.remotes().allLayouts().single().columns)
     }
 
     @Test fun bundledCatalogLoadsWithoutNetwork() = runTest {
@@ -181,12 +194,14 @@ class OfflinePersistenceTest {
         assertFalse(plain.contains("abc123"))
 
         val document = BackupCodec.decode(BackupCodec.encode(manager.buildDocument("backup-password".toCharArray())))
+        val buttons = db.remotes().allButtons()
         db.clearAllTables()
         val summary = manager.import(document, "backup-password".toCharArray())
         assertEquals(2, summary.devices)
         assertEquals(1, summary.credentials)
         assertEquals("Bearer abc123", credentials.get("amp"))
         assertEquals(tv, store.get("tv")!!.copy(createdAtEpochMillis = 1))
+        assertEquals(buttons, db.remotes().allButtons())
         assertEquals(2, db.activities().steps("a1").size)
     }
 }

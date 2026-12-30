@@ -33,7 +33,10 @@ class BackupCodecTest {
                 preferredConnectionId = "d2", commands = listOf(CommandBackup("c1", "Power", "POST /power", "generic-http"))),
         ),
         remotes = listOf(RemoteLayoutBackup("r1", "Movie night", null, 3, false,
-            listOf(RemoteButtonBackup("b1", 0, "Home", "d1", "Home")))),
+            listOf(
+                RemoteButtonBackup("b1", 0, "Home", "d1", "Home"),
+                RemoteButtonBackup("b2", 1, "+", "d1", "VolumeUp", 96f, 48.5f, "triangle", 45, "purple", "g1", "Volume +"),
+            ))),
         activities = listOf(ActivityBackup("a1", "Watch TV", true,
             listOf(ActivityStepBackup("s1", 0, "d2", "Power", "POST /power", 500)))),
         preferences = mapOf("theme" to "dark"),
