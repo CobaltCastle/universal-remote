@@ -93,7 +93,8 @@ class RemoteLayoutScreenTest {
     private fun nodes(): List<AccessibilityNodeInfo> {
         val all = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo?) {
-            if (node == null) return
+            // Not from Android's cache, which can lag behind the screen.
+            if (node == null || !node.refresh()) return
             all += node
             for (i in 0 until node.childCount) visit(node.getChild(i))
         }

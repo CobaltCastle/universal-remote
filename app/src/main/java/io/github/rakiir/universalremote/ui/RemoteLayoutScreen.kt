@@ -110,11 +110,16 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
     // database reports in between can be older than the last tap.
     var changes by remember { mutableStateOf(emptyMap<String, RemoteButtonEntity>()) }
     val buttons = remember(stored, changes) { stored.map { changes[it.id] ?: it } }
-    fun save(changed: List<RemoteButtonEntity>) {
+    // Works on the latest state, not on the one last drawn: on a slow phone the next tap can come before that.
+    fun change(ids: List<String>, transform: (RemoteButtonEntity) -> RemoteButtonEntity) {
+        val changed = ids.mapNotNull { id -> changes[id] ?: stored.firstOrNull { it.id == id } }.map(transform)
         changes = changes + changed.associateBy { it.id }
         vm.saveButtons(changed)
     }
-    fun savePlaces(changed: List<PlacedButton>) = save(changed.map { it.button.copy(x = it.center.x, y = it.center.y) })
+    fun savePlaces(placed: List<PlacedButton>) {
+        val centers = placed.associate { it.button.id to it.center }
+        change(placed.map { it.button.id }) { it.copy(x = centers.getValue(it.id).x, y = centers.getValue(it.id).y) }
+    }
 
     var drag by remember { mutableStateOf<Drag?>(null) }
     val resting = remember(buttons, looks) { place(buttons, l.columns, looks) }
@@ -172,9 +177,9 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
         if (selection.isNotEmpty()) {
             ButtonEditor(
                 selection.map { it.button },
-                onChange = { save(it) },
+                onChange = { transform -> change(selection.map { it.button.id }, transform) },
                 onDelete = { vm.deleteButtons(selection.map { it.button.id }); selected = null },
-                onUngroup = { save(selection.map { it.button.copy(groupId = null) }); selected = null },
+                onUngroup = { change(selection.map { it.button.id }) { it.copy(groupId = null) }; selected = null },
             )
         }
     }
@@ -336,7 +341,7 @@ private fun RemoteSurface(
 @Composable
 private fun ButtonEditor(
     buttons: List<RemoteButtonEntity>,
-    onChange: (List<RemoteButtonEntity>) -> Unit,
+    onChange: ((RemoteButtonEntity) -> RemoteButtonEntity) -> Unit,
     onDelete: () -> Unit,
     onUngroup: () -> Unit,
 ) {
@@ -357,30 +362,30 @@ private fun ButtonEditor(
                 val shape = ButtonShape.of(single.shape)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     ButtonShape.entries.forEach { choice ->
-                        ShapeChoice(choice, choice == shape) { onChange(listOf(single.copy(shape = choice.id))) }
+                        ShapeChoice(choice, choice == shape) { onChange { it.copy(shape = choice.id) } }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Rotate", Modifier.padding(end = 8.dp))
-                    TextButton(enabled = shape.rotates, onClick = { onChange(listOf(single.copy(rotation = Rotation.counterclockwise(single.rotation)))) }) {
+                    TextButton(enabled = shape.rotates, onClick = { onChange { it.copy(rotation = Rotation.counterclockwise(it.rotation)) } }) {
                         Text("↺ 45°", Modifier.semantics { contentDescription = "Rotate counterclockwise" })
                     }
                     Text(if (shape.rotates) "${Rotation.normalize(single.rotation)}°" else "–")
-                    TextButton(enabled = shape.rotates, onClick = { onChange(listOf(single.copy(rotation = Rotation.clockwise(single.rotation)))) }) {
+                    TextButton(enabled = shape.rotates, onClick = { onChange { it.copy(rotation = Rotation.clockwise(it.rotation)) } }) {
                         Text("↻ 45°", Modifier.semantics { contentDescription = "Rotate clockwise" })
                     }
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 ButtonColor.entries.forEach { choice ->
-                    ColorChoice(choice, buttons.all { ButtonColor.of(it.color) == choice }) { onChange(buttons.map { it.copy(color = choice.id) }) }
+                    ColorChoice(choice, buttons.all { ButtonColor.of(it.color) == choice }) { onChange { it.copy(color = choice.id) } }
                 }
             }
         }
     }
     if (editText && single != null) {
         TextInputDialog("Button text", "Text", initial = single.label,
-            onConfirm = { onChange(listOf(single.copy(label = it.trim().take(LONGEST_LABEL).ifEmpty { single.label }))); editText = false },
+            onConfirm = { text -> onChange { it.copy(label = text.trim().take(LONGEST_LABEL).ifEmpty { it.label }) }; editText = false },
             onDismiss = { editText = false })
     }
 }
