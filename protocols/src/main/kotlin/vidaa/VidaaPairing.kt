@@ -38,8 +38,11 @@ internal class VidaaPairing(private val port: Int) {
             } catch (_: MqttRefusedException) {
                 return UNSUPPORTED
             } catch (e: IOException) {
-                // The TV speaks TLS but wants the certificate of Hisense's own app.
-                if (tls is SSLException && trust.seenPin != null || tls.cause is SSLException || tls.cause is EOFException) return UNSUPPORTED
+                // The TV speaks TLS but wants the certificate of Hisense's own app. With TLS 1.3 it says so only
+                // after our side of the handshake is done, so depending on timing this is an alert, a reset or a
+                // closed connection. Silence is something else.
+                val closedAfterHandshake = trust.seenPin != null && tls !is SocketTimeoutException
+                if (closedAfterHandshake || tls.cause is SSLException || tls.cause is EOFException) return UNSUPPORTED
                 throw e
             }
         }

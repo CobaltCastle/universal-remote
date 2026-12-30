@@ -412,6 +412,17 @@ class TvProtocolsTest {
         }
     }
 
+    /** With TLS 1.3 the refusal comes after the phone's side of the handshake and can reach it as a bare connection reset. */
+    @Test fun vidaaTvThatResetsTheConnectionAfterTheHandshakeIsExplained() = runBlocking {
+        val tls = FakeTvIdentity().context().socketFactory as javax.net.ssl.SSLSocketFactory
+        val server = FakeServer(plainServerSocket()) { socket ->
+            socket.setSoLinger(true, 0) // Closing sends a reset, without a TLS goodbye.
+            tls.createSocket(socket, null, false).getInputStream().read()
+        }.closeLater()
+        val result = TvPairing(ports = TvPorts(vidaa = server.port)).start(Protocols.HISENSE_VIDAA, local)
+        assertTrue(reason(result), reason(result).contains("only accepts Hisense's own app"))
+    }
+
     // ---- Shared ---------------------------------------------------------------
 
     @Test fun unpairedAndUnreachableTvsAreExplained() = runBlocking {
