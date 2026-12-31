@@ -17,3 +17,6 @@ internal fun UiAutomation.nodes(): List<AccessibilityNodeInfo> {
     visit(rootInActiveWindow)
     return all
 }
+
+/** The parent as it is now: the cached one can still say that a button is disabled. */
+internal fun AccessibilityNodeInfo.freshParent(): AccessibilityNodeInfo? = parent?.takeIf { it.refresh() }

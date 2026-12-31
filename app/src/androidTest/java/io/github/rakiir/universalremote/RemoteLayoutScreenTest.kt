@@ -107,7 +107,7 @@ class RemoteLayoutScreenTest {
     /** What can be tapped and has this text or description. */
     private fun find(name: String): AccessibilityNodeInfo? = nodes().firstNotNullOfOrNull { found ->
         if (found.text?.toString() != name && found.contentDescription?.toString() != name) null
-        else generateSequence(found) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+        else generateSequence(found) { it.freshParent() }.firstOrNull { it.isClickable && it.isEnabled }
     }
 
     private fun tap(name: String) {
