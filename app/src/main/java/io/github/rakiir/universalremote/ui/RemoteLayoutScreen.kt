@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -74,8 +75,8 @@ private val RemoteButtonEntity.block get() = groupId ?: id
 
 private fun List<PlacedButton>.union(): Bounds = map { it.bounds }.reduce(Bounds::union)
 
-/** A block being dragged: where it started, how far the finger went, and how it snaps from there. */
-private class Drag(val block: String, val start: Map<String, Point>, val box: Bounds, val distance: Point, val snapped: Snapped) {
+/** Blocks being dragged together: where it started, how far the finger went, and how it snaps from there. */
+private class Drag(val blocks: Set<String>, val start: Map<String, Point>, val box: Bounds, val distance: Point, val snapped: Snapped) {
     fun placeOf(button: PlacedButton): Point = start.getValue(button.button.id) + distance + snapped.move
 }
 
@@ -92,7 +93,9 @@ fun RemoteLayoutScreen(vm: AppViewModel, nav: Navigator, layoutId: String, modif
 @Composable
 private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity, stored: List<RemoteButtonEntity>, scale: Float) {
     var editing by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // While this is on, taps add to the selection instead of replacing it.
+    var selectingMore by rememberSaveable { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var addingGroup by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
@@ -129,13 +132,22 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
         if (unplaced.isNotEmpty()) savePlaces(unplaced)
     }
 
-    val selection = placed.filter { editing && it.button.block == selected }
+    val selection = placed.filter { editing && it.button.block in selected }
+    fun select(blocks: List<String>) { selected = blocks; selectingMore = false }
+
+    /** Moves the selected blocks, and then all of them up or down if they would cover others. */
+    fun arrange(moves: Map<String, Point>) {
+        val moved = selection.map { PlacedButton(it.button, it.look, it.center + (moves[it.button.block] ?: Point(0f, 0f))) }
+        val others = placed.filter { it.button.block !in selected }
+        val off = RemoteCanvas.moveOffOthers(moved.map { it.outline }, others.map { it.outline }, onlyVertically = true)
+        savePlaces(moved.map { PlacedButton(it.button, it.look, it.center + off) })
+    }
     val nextPosition = (buttons.maxOfOrNull { it.position } ?: -1) + 1
 
     Column(Modifier.fillMaxSize()) {
         Text(l.name, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.headlineSmall)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
-            TextButton(onClick = { editing = !editing; selected = null }) { Text(if (editing) "Done" else "Edit") }
+            TextButton(onClick = { editing = !editing; select(emptyList()) }) { Text(if (editing) "Done" else "Edit") }
             if (editing) {
                 TextButton(onClick = { adding = true }) { Text("+ Button") }
                 TextButton(onClick = { addingGroup = true }) { Text("+ Group") }
@@ -155,7 +167,13 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
             RemoteSurface(
                 Modifier.weight(1f).fillMaxWidth(), placed, editing, selected, drag,
                 onPress = { vm.send(it.deviceId, it.commandPayload) },
-                onSelect = { selected = it },
+                onSelect = { block ->
+                    when {
+                        block == null -> select(emptyList())
+                        !selectingMore -> selected = listOf(block)
+                        else -> selected = if (block in selected) selected - block else selected + block
+                    }
+                },
                 onDrag = { drag = it },
                 onDrop = { dropped ->
                     drag = null
@@ -163,7 +181,8 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
                         val others = placed.filter { p -> dropped.none { it.button.id == p.button.id } }
                         val move = RemoteCanvas.moveOffOthers(dropped.map { it.outline }, others.map { it.outline })
                         savePlaces(dropped.map { PlacedButton(it.button, it.look, it.center + move) })
-                        selected = dropped.first().button.block
+                        val blocks = dropped.map { it.button.block }.distinct()
+                        if (!selected.containsAll(blocks)) selected = if (selectingMore) selected + blocks else blocks
                     }
                 },
                 onStep = { block, way ->
@@ -177,9 +196,20 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
         if (selection.isNotEmpty()) {
             ButtonEditor(
                 selection.map { it.button },
+                selectingMore = selectingMore,
+                onSelectMore = { selectingMore = !selectingMore },
+                onCenter = {
+                    val move = RemoteCanvas.center(selection.union())
+                    arrange(selection.associate { it.button.block to move })
+                },
+                onSpace = {
+                    val blocks = selection.groupBy { it.button.block }
+                    val moves = RemoteCanvas.spaceEvenly(blocks.values.map { it.union() })
+                    if (moves == null) vm.notify("These buttons are too wide for one row") else arrange(blocks.keys.zip(moves).toMap())
+                },
                 onChange = { transform -> change(selection.map { it.button.id }, transform) },
-                onDelete = { vm.deleteButtons(selection.map { it.button.id }); selected = null },
-                onUngroup = { change(selection.map { it.button.id }) { it.copy(groupId = null) }; selected = null },
+                onDelete = { vm.deleteButtons(selection.map { it.button.id }); select(emptyList()) },
+                onUngroup = { change(selection.map { it.button.id }) { it.copy(groupId = null) }; select(emptyList()) },
             )
         }
     }
@@ -191,7 +221,7 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
             val at = RemoteCanvas.freeSpot(size.width, size.height, placed.map { it.bounds })
             val new = RemoteButtonEntity(UUID.randomUUID().toString(), l.id, nextPosition, c.label, d.id, c.payload, at.x, at.y, commandName = c.label)
             vm.saveButtons(listOf(new))
-            selected = new.id
+            select(listOf(new.id))
         }, onDismiss = { adding = false })
     }
     if (addingGroup) {
@@ -199,16 +229,18 @@ private fun RemoteLayout(vm: AppViewModel, nav: Navigator, l: RemoteLayoutEntity
             addingGroup = false
             val box = group.bounds
             val corner = RemoteCanvas.freeSpot(box.width, box.height, placed.map { it.bounds }) - box.center
-            val groupId = UUID.randomUUID().toString()
-            vm.saveButtons(group.parts.mapIndexed { i, part ->
+            // A group of one is an ordinary button, so all of it can be changed.
+            val groupId = if (group.parts.size > 1) UUID.randomUUID().toString() else null
+            val new = group.parts.mapIndexed { i, part ->
                 val command = commands[part.name]
                 val at = corner + part.offset
                 RemoteButtonEntity(
                     UUID.randomUUID().toString(), l.id, nextPosition + i, part.label, d.id.takeIf { command != null }, command?.payload.orEmpty(),
                     at.x, at.y, part.shape.id, part.rotation, groupId = groupId, commandName = command?.label,
                 )
-            })
-            selected = groupId
+            }
+            vm.saveButtons(new)
+            select(listOf(new.first().block))
         }, onDismiss = { addingGroup = false })
     }
     if (rename) {
@@ -241,7 +273,7 @@ private fun RemoteSurface(
     modifier: Modifier,
     placed: List<PlacedButton>,
     editing: Boolean,
-    selected: String?,
+    selected: List<String>,
     drag: Drag?,
     onPress: (RemoteButtonEntity) -> Unit,
     onSelect: (String?) -> Unit,
@@ -251,6 +283,7 @@ private fun RemoteSurface(
 ) {
     // Gestures outlive a composition, so they must not hold on to what it was given.
     val now by rememberUpdatedState(placed)
+    val nowSelected by rememberUpdatedState(selected)
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val dots = MaterialTheme.colorScheme.outlineVariant
@@ -263,7 +296,8 @@ private fun RemoteSurface(
         val height = maxOf(viewport, lowest + if (editing) 160f else 16f)
 
         LaunchedEffect(selected, viewport) {
-            val box = now.filter { it.button.block == selected }.ifEmpty { return@LaunchedEffect }.union()
+            // With several, the screen stays where the user is choosing.
+            val box = now.filter { it.button.block == selected.singleOrNull() }.ifEmpty { return@LaunchedEffect }.union()
             val top = scroll.value / density.density
             val target = when {
                 box.top < top -> box.top - RemoteCanvas.MARGIN
@@ -297,7 +331,7 @@ private fun RemoteSurface(
                 placed.forEach { p ->
                     val button = p.button
                     key(button.id) {
-                        val active = editing && button.block == (drag?.block ?: selected)
+                        val active = editing && button.block in (drag?.blocks ?: selected)
                         RemoteButtonView(
                             p,
                             if (!editing) Modifier else Modifier
@@ -306,8 +340,9 @@ private fun RemoteSurface(
                                     var d: Drag? = null
                                     detectDragGestures(
                                         onDragStart = {
-                                            val members = now.filter { it.button.block == button.block }
-                                            d = Drag(button.block, members.associate { it.button.id to it.center }, members.union(), Point(0f, 0f), Snapped(Point(0f, 0f)))
+                                            val blocks = if (button.block in nowSelected) nowSelected.toSet() else setOf(button.block)
+                                            val members = now.filter { it.button.block in blocks }
+                                            d = Drag(blocks, members.associate { it.button.id to it.center }, members.union(), Point(0f, 0f), Snapped(Point(0f, 0f)))
                                                 .also(onDrag)
                                         },
                                         onDragEnd = { d?.let { end -> onDrop(now.filter { it.button.id in end.start }.map { PlacedButton(it.button, it.look, end.placeOf(it)) }) } },
@@ -316,8 +351,8 @@ private fun RemoteSurface(
                                             change.consume()
                                             d = d?.let { last ->
                                                 val distance = last.distance + Point(amount.x.toDp().value, amount.y.toDp().value)
-                                                val others = now.filter { it.button.block != last.block }.map { it.bounds }
-                                                Drag(last.block, last.start, last.box, distance, RemoteCanvas.snap(last.box.moved(distance), others))
+                                                val others = now.filter { it.button.block !in last.blocks }.map { it.bounds }
+                                                Drag(last.blocks, last.start, last.box, distance, RemoteCanvas.snap(last.box.moved(distance), others))
                                             }?.also(onDrag)
                                         },
                                     )
@@ -337,25 +372,30 @@ private fun RemoteSurface(
     }
 }
 
-/** Changes the selected button. A group can only be recolored, taken apart or deleted as a whole. */
+/** Changes what is selected. Several buttons, or a group, can only be recolored, arranged or deleted as a whole. */
 @Composable
 private fun ButtonEditor(
     buttons: List<RemoteButtonEntity>,
+    selectingMore: Boolean,
+    onSelectMore: () -> Unit,
+    onCenter: () -> Unit,
+    onSpace: () -> Unit,
     onChange: ((RemoteButtonEntity) -> RemoteButtonEntity) -> Unit,
     onDelete: () -> Unit,
     onUngroup: () -> Unit,
 ) {
     val single = buttons.singleOrNull()?.takeIf { it.groupId == null }
+    val blocks = buttons.map { it.block }.distinct().size
     var editText by remember(single?.id) { mutableStateOf(false) }
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    single?.let { it.commandName ?: it.label } ?: "Button group", Modifier.weight(1f),
+                    single?.let { it.commandName ?: it.label } ?: if (blocks == 1) "Button group" else "$blocks selected", Modifier.weight(1f),
                     maxLines = 1, style = MaterialTheme.typography.titleMedium,
                 )
                 if (single != null) TextButton(onClick = { editText = true }) { Text("Edit text") }
-                else TextButton(onClick = onUngroup) { Text("Ungroup") }
+                else if (blocks == 1) TextButton(onClick = onUngroup) { Text("Ungroup") }
                 TextButton(onClick = onDelete) { Text("Delete") }
             }
             if (single != null) {
@@ -376,9 +416,15 @@ private fun ButtonEditor(
                     }
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
+            Row {
+                TextButton(onClick = onSelectMore) { Text(if (selectingMore) "✓ Select more" else "Select more") }
+                TextButton(onClick = onCenter) { Text("Center") }
+                TextButton(enabled = blocks > 1, onClick = onSpace) { Text("Space evenly") }
+            }
+            if (selectingMore) Text("Tap buttons to add or remove them.", style = MaterialTheme.typography.bodySmall)
+            Row {
                 ButtonColor.entries.forEach { choice ->
-                    ColorChoice(choice, buttons.all { ButtonColor.of(it.color) == choice }) { onChange { it.copy(color = choice.id) } }
+                    ColorChoice(choice, Modifier.weight(1f), buttons.all { ButtonColor.of(it.color) == choice }) { onChange { it.copy(color = choice.id) } }
                 }
             }
         }
@@ -411,12 +457,12 @@ private fun ShapeChoice(shape: ButtonShape, selected: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun ColorChoice(color: ButtonColor, selected: Boolean, onClick: () -> Unit) {
+private fun ColorChoice(color: ButtonColor, modifier: Modifier, selected: Boolean, onClick: () -> Unit) {
     val fill = colorsOf(color, ButtonShape.CIRCLE).fill
     val ring = MaterialTheme.colorScheme.onSurface
-    Canvas(Modifier.size(48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = color.title }) {
-        drawCircle(fill, 14.dp.toPx())
-        drawCircle(ring, (if (selected) 19 else 14).dp.toPx(), style = Stroke((if (selected) 2.5f else 0.5f).dp.toPx()))
+    Canvas(modifier.height(48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = color.title }) {
+        drawCircle(fill, 13.dp.toPx())
+        drawCircle(ring, (if (selected) 16 else 13).dp.toPx(), style = Stroke((if (selected) 2.5f else 0.5f).dp.toPx()))
     }
 }
 
@@ -429,6 +475,7 @@ private fun ButtonGroupPicker(vm: AppViewModel, onPick: (ButtonGroup, Device, Ma
     val devices by vm.devices.collectAsStateWithLifecycle()
     var group by remember { mutableStateOf<ButtonGroup?>(null) }
     var device by remember { mutableStateOf<Device?>(null) }
+    var choosing by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf(emptyMap<String, RemoteCommand>()) }
     val g = group
     val d = device
@@ -444,14 +491,21 @@ private fun ButtonGroupPicker(vm: AppViewModel, onPick: (ButtonGroup, Device, Ma
     val buttons = g.parts.filter { it.commandIds.isNotEmpty() }
     val found = buttons.mapNotNull { part ->
         val command = chosen[part.name] ?: part.commandIds.firstNotNullOfOrNull { id -> commands.firstOrNull { !it.custom && it.id == id } }
+            // A command the user wrote counts if it is called the same.
+            ?: commands.firstOrNull { it.custom && it.label.equals(part.name, ignoreCase = true) }
         command?.let { part.name to it }
     }.toMap()
     val missing = buttons.firstOrNull { it.name !in found }
-    if (missing == null) {
+    if (found.isEmpty() && buttons.size > 1 && !choosing) {
+        ConfirmDialog(
+            "No buttons for this", "The app knows no \"${g.title}\" commands for ${d.name}. You can choose a command for each of the ${buttons.size} buttons yourself.",
+            "Choose", onConfirm = { choosing = true }, onDismiss = onDismiss,
+        )
+    } else if (missing == null) {
         LaunchedEffect(Unit) { onPick(g, d, found) }
     } else {
         PickerDialog("${d.name} has no known command for \"${missing.name}\". Choose one", commands, { it.label }, { chosen = chosen + (missing.name to it) }, onDismiss)
     }
 }
 
-private val ButtonGroup.contents get() = parts.filter { it.commandIds.isNotEmpty() }.joinToString { it.name }
+private val ButtonGroup.contents get() = if (this == ButtonGroup.NUMBERS) "0 to 9" else parts.filter { it.commandIds.isNotEmpty() }.joinToString { it.name }

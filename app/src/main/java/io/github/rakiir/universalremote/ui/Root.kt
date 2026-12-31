@@ -45,7 +45,7 @@ fun pairingScreen(deviceId: String, connectionId: String, protocolId: String): S
 
 /** Minimal back stack; the app has few screens, so no navigation library is needed. */
 class Navigator {
-    val stack = mutableStateListOf<Screen>(Screen.Home(Tab.DEVICES))
+    val stack = mutableStateListOf<Screen>(Screen.Home(Tab.REMOTES))
     val current: Screen get() = stack.last()
     fun go(screen: Screen) { stack.add(screen) }
     fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false

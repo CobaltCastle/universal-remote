@@ -90,8 +90,9 @@ object RemoteCanvas {
     /**
      * How far shapes that were dropped on others have to move to the nearest place where they cover nothing.
      * It goes by the [outlines] and not by the boxes around them, so triangles can stand point to side.
+     * With [onlyVertically], what was just lined up sideways stays so.
      */
-    fun moveOffOthers(outlines: List<List<Point>>, others: List<List<Point>>): Point {
+    fun moveOffOthers(outlines: List<List<Point>>, others: List<List<Point>>, onlyVertically: Boolean = false): Point {
         val nowhere = Point(0f, 0f)
         val step = GRID / 2
         val box = outlines.map(Bounds::of).reduce(Bounds::union)
@@ -103,9 +104,31 @@ object RemoteCanvas {
         }
         if (free(nowhere)) return nowhere
         val steps = (WIDTH / step).toInt()
-        return (-steps..steps).flatMap { x -> (-steps..steps).map { y -> Point(x * step, y * step) } }
+        val columns = if (onlyVertically) 0..0 else -steps..steps
+        val rows = if (onlyVertically) -5 * steps..5 * steps else -steps..steps
+        return columns.flatMap { x -> rows.map { y -> Point(x * step, y * step) } }
             .sortedBy { it.x * it.x + it.y * it.y }
             .firstOrNull(::free) ?: nowhere
+    }
+
+    /** How far a box has to move sideways to be in the middle. */
+    fun center(box: Bounds): Point = Point(WIDTH / 2 - box.center.x, 0f)
+
+    /**
+     * How far each box has to move so that they stand in one row, in the order they have from
+     * left to right, with the same space between them and at both ends. Null if they are too wide for that.
+     */
+    fun spaceEvenly(boxes: List<Bounds>): List<Point>? {
+        val gap = (WIDTH - boxes.sumOf { it.width.toDouble() }.toFloat()) / (boxes.size + 1)
+        if (boxes.isEmpty() || gap < 0) return null
+        val middle = maxOf(boxes.map { it.center.y }.average().toFloat(), boxes.maxOf { it.height } / 2)
+        val moves = arrayOfNulls<Point>(boxes.size)
+        var left = gap
+        boxes.withIndex().sortedWith(compareBy({ it.value.center.x }, { it.value.center.y })).forEach { (i, box) ->
+            moves[i] = Point(left - box.left, middle - box.center.y)
+            left += box.width + gap
+        }
+        return moves.map { it!! }
     }
 
     private fun cover(a: List<Point>, b: List<Point>) =

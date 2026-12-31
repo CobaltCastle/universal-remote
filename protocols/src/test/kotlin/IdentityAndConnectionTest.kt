@@ -104,6 +104,6 @@ class IdentityAndConnectionTest {
     @Test fun sonyTellsWhichButtonsItKnows() = runBlocking {
         val sony = tv { 200 to """{"result":[{"bundled":true},[{"name":"PowerOff","value":"AAAAAQAAAAEAAAAvAw=="},{"name":"x","value":"bad"}]],"id":10}""" }
         val device = ProtocolRegistry().create(DeviceConnection(Protocols.SONY_BRAVIA, sony, TvCredential("k").encode())) {}
-        assertEquals(setOf("AAAAAQAAAAEAAAAvAw==", "power:on", "power:off"), device.getCapabilities().supportedPayloads)
+        assertEquals(setOf("AAAAAQAAAAEAAAAvAw==", "power:on", "power:off", "power:toggle"), device.getCapabilities().supportedPayloads)
     }
 }

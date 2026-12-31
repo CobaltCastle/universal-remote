@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "catalogVersion": 4,
+  "catalogVersion": 5,
   "protocols": [
     {
       "id": "roku-ecp",
@@ -926,6 +926,12 @@
       "protocolId": "roku-ecp",
       "commands": [
         {
+          "id": "power",
+          "label": "Power",
+          "payload": "power:toggle",
+          "group": "power"
+        },
+        {
           "id": "power-off",
           "label": "Power off",
           "payload": "PowerOff",
@@ -1292,6 +1298,12 @@
       "protocolId": "lg-webos",
       "commands": [
         {
+          "id": "power",
+          "label": "Power",
+          "payload": "power:toggle",
+          "group": "power"
+        },
+        {
           "id": "power-on",
           "label": "Power on",
           "payload": "power:on",
@@ -1526,6 +1538,12 @@
       "protocolId": "sony-bravia",
       "commands": [
         {
+          "id": "power",
+          "label": "Power",
+          "payload": "power:toggle",
+          "group": "power"
+        },
+        {
           "id": "power-on",
           "label": "Power on",
           "payload": "power:on",
@@ -1747,6 +1765,12 @@
       "id": "vizio-smartcast-tv",
       "protocolId": "vizio-smartcast",
       "commands": [
+        {
+          "id": "power",
+          "label": "Power",
+          "payload": "11,2",
+          "group": "power"
+        },
         {
           "id": "power-on",
           "label": "Power on",
@@ -2646,6 +2670,78 @@
           "label": "Mute",
           "payload": "Mute",
           "group": "volume"
+        },
+        {
+          "id": "ch-up",
+          "label": "Channel +",
+          "payload": "ChannelUp",
+          "group": "channel"
+        },
+        {
+          "id": "ch-down",
+          "label": "Channel −",
+          "payload": "ChannelDown",
+          "group": "channel"
+        },
+        {
+          "id": "num-1",
+          "label": "1",
+          "payload": "Num1",
+          "group": "number"
+        },
+        {
+          "id": "num-2",
+          "label": "2",
+          "payload": "Num2",
+          "group": "number"
+        },
+        {
+          "id": "num-3",
+          "label": "3",
+          "payload": "Num3",
+          "group": "number"
+        },
+        {
+          "id": "num-4",
+          "label": "4",
+          "payload": "Num4",
+          "group": "number"
+        },
+        {
+          "id": "num-5",
+          "label": "5",
+          "payload": "Num5",
+          "group": "number"
+        },
+        {
+          "id": "num-6",
+          "label": "6",
+          "payload": "Num6",
+          "group": "number"
+        },
+        {
+          "id": "num-7",
+          "label": "7",
+          "payload": "Num7",
+          "group": "number"
+        },
+        {
+          "id": "num-8",
+          "label": "8",
+          "payload": "Num8",
+          "group": "number"
+        },
+        {
+          "id": "num-9",
+          "label": "9",
+          "payload": "Num9",
+          "group": "number"
+        },
+        {
+          "id": "num-0",
+          "label": "0",
+          "payload": "Num0",
+          "group": "number"
         }
       ]
     },

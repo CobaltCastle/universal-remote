@@ -8,6 +8,7 @@ import io.github.rakiir.universalremote.core.net.Waker
 import io.github.rakiir.universalremote.protocols.common.ConnectedDevice
 import io.github.rakiir.universalremote.protocols.common.NotPairedException
 import io.github.rakiir.universalremote.protocols.common.POWER_ON
+import io.github.rakiir.universalremote.protocols.common.POWER_TOGGLE
 import io.github.rakiir.universalremote.protocols.common.TvCredential
 import io.github.rakiir.universalremote.protocols.common.TvRefusedException
 import io.github.rakiir.universalremote.protocols.common.TvSession
@@ -30,7 +31,7 @@ import kotlinx.serialization.json.put
  * - `button:NAME` for a remote button, for example `button:VOLUMEUP`
  * - `ssap://service/method` with optional JSON after a space, for example
  *   `ssap://tv/switchInput {"inputId":"HDMI_1"}`
- * - `power:on` to wake the TV
+ * - `power:on` to wake the TV, or `power:toggle` to switch it on or off
  */
 class WebOsDevice(
     private val endpoint: LocalEndpoint,
@@ -42,9 +43,12 @@ class WebOsDevice(
 
     override suspend fun handleOffline(payload: String): CommandResult? {
         if (payload == POWER_ON) return wakeTv(waker, credential, endpoint)
-        Command.parse(payload)
+        if (payload != POWER_TOGGLE) Command.parse(payload)
         return null
     }
+
+    override suspend fun handleUnreachable(payload: String): CommandResult? =
+        if (payload == POWER_TOGGLE) wakeTv(waker, credential, endpoint) else null
 
     override suspend fun open(): TvSession {
         val key = credential.secret ?: throw NotPairedException()
@@ -65,11 +69,27 @@ class WebOsDevice(
         override val isOpen get() = client.isOpen && buttons?.isOpen != false
 
         override suspend fun deliver(payload: String) {
+            if (payload == POWER_TOGGLE) return togglePower()
             when (val command = Command.parse(payload)) {
                 is Command.Button -> buttonSocket().send("type:button\nname:${command.name}\n\n")
                 is Command.Request ->
                     // A TV that is switching off often drops the connection instead of answering.
                     if (command.uri == TURN_OFF) client.post(command.uri, command.body) else client.request(command.uri, command.body)
+            }
+        }
+
+        /** With a "quick start" setting, a TV still answers while it is off, and says so. */
+        private suspend fun togglePower() {
+            val state = try {
+                (client.request(POWER_STATE, null) / "state").text
+            } catch (_: TvRefusedException) {
+                null // Older TVs do not know the question; they only answer while they are on.
+            }
+            if (state in OFF_STATES) {
+                val woken = wakeTv(waker, credential, endpoint)
+                if (woken is CommandResult.Failure) throw TvRefusedException(woken.reason)
+            } else {
+                client.post(TURN_OFF, null)
             }
         }
 
@@ -111,6 +131,8 @@ class WebOsDevice(
         const val TLS_PORT = 3001
         const val PLAIN_PORT = 3000
         private const val TURN_OFF = "ssap://system/turnOff"
+        private const val POWER_STATE = "ssap://com.webos.service.tvpower/power/getPowerState"
+        private val OFF_STATES = setOf("Active Standby", "Suspend", "Power Off")
     }
 }
 

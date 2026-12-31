@@ -26,7 +26,7 @@ Privacy is enforced by the architecture and checked automatically on every build
 | Identical TVs | Two TVs of the same model stay separate devices. The app recognises them by serial number or similar, not by name or address, and asks when it cannot tell |
 | Discovery | SSDP/UPnP and mDNS/DNS-SD on your Wi-Fi only, while the setup or Find devices screen is searching |
 | Manual setup | Add any device by IP address or local host name (`*.local`, `*.lan`, `*.home.arpa`) |
-| Custom remotes | Mix commands from several devices. Drag buttons anywhere (they snap into line), and pick a shape, color and rotation for each. Direction pad, volume and channel can be added as ready-made groups |
+| Custom remotes | Mix commands from several devices. Drag buttons anywhere (they snap into line), and pick a shape, color and rotation for each. Select several to space them evenly in a row. Direction pad, volume, channel, number pad and a power button can be added ready-made |
 | Activities | Run a sequence of commands with delays, e.g. "TV on, amp on, HDMI 1" |
 | Favorites | Star devices, remotes and activities to keep them on top |
 | Backup | Versioned JSON export/import via the system file picker; credentials only if you opt in, encrypted with your password |

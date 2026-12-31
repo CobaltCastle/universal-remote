@@ -55,8 +55,8 @@ Android file picker. The format is portable and versioned.
 `x` and `y` are the center of a button on a canvas that is 360 units wide, on every phone.
 Without them, as in backups from before buttons could be moved freely, the app arranges
 the buttons in rows of `columns`. `shape` is one of `pill`, `rectangle`, `square`, `circle`, `oval`,
-`triangle`, `diamond`, `hexagon`, `arc` and `text`, and `color` one of `default`, `red`, `yellow`, `green`,
-`blue`, `cyan` and `purple`; anything else becomes the default. `rotation` is clockwise in
+`triangle`, `diamond`, `hexagon`, `arc` and `text`, and `color` one of `default`, `red`, `orange`, `yellow`,
+`green`, `blue`, `cyan`, `purple` and `light-grey`; anything else becomes the default. `rotation` is clockwise in
 steps of 45°. Buttons with the same `groupId` are moved together. The caption of a group has
 an empty `commandPayload`. The size is not stored, because it follows from the text.
 

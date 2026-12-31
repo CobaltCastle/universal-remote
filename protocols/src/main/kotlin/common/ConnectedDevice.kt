@@ -1,5 +1,6 @@
 package io.github.rakiir.universalremote.protocols.common
 
+import io.github.rakiir.universalremote.core.net.ChangedCertificateException
 import io.github.rakiir.universalremote.core.CommandResult
 import io.github.rakiir.universalremote.core.ConnectionResult
 import io.github.rakiir.universalremote.core.RemoteDevice
@@ -37,6 +38,9 @@ abstract class ConnectedDevice internal constructor(
     /** Handles payloads that need no connection, such as waking the TV. */
     protected open suspend fun handleOffline(payload: String): CommandResult? = null
 
+    /** Handles payloads that make sense for a TV that does not answer, because it is switched off. */
+    protected open suspend fun handleUnreachable(payload: String): CommandResult? = null
+
     final override suspend fun send(payload: String): CommandResult = safely {
         handleOffline(payload)?.let { return@safely it }
         mutex.withLock {
@@ -50,6 +54,11 @@ abstract class ConnectedDevice internal constructor(
                     if (reused == null) throw e
                     reopen().deliver(payload)
                 }
+            } catch (e: IOException) {
+                closeSession()
+                // Something else at the TV's address is not a TV that is switched off.
+                if (generateSequence<Throwable>(e) { it.cause }.any { it is ChangedCertificateException }) throw e
+                return@safely handleUnreachable(payload) ?: throw e
             } catch (e: Exception) {
                 closeSession()
                 throw e

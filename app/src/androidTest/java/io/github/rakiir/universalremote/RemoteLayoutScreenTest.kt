@@ -51,7 +51,7 @@ class RemoteLayoutScreenTest {
     }
 
     @Test fun buttonsAreAddedChangedAndDragged() {
-        tap("Remotes")
+        // The app opens with the remotes.
         tap("Layout test")
         waitFor("a place for the old button") { button("Mute")?.x }
         tap("Edit")
@@ -72,6 +72,18 @@ class RemoteLayoutScreenTest {
         tap("Layout test TV")
         waitFor("the direction pad") { buttons().takeIf { it.size == 6 } }
         screenshot("layout-edit")
+
+        tap("+ Group")
+        tap("Power on/off")
+        tap("Layout test TV")
+        val power = waitFor("the power button") { buttons().firstOrNull { it.commandPayload == "Power" } }
+        assertEquals(null, power.groupId)
+        tap("Select more")
+        tap("Mute")
+        tap("Space evenly")
+        waitFor("a row") { button("Mute")!!.takeIf { mute -> mute.y == buttons().first { it.id == power.id }.y } }
+        tap("Done")
+        tap("Edit")
 
         val before = buttons().associateBy { it.id }
         drag("OK", 0, instrumentation.targetContext.resources.displayMetrics.heightPixels / 6)

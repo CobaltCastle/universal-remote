@@ -40,6 +40,7 @@ class TvSetupScreenTest {
     @Before fun setUp() {
         removeTestDevices()
         app = ActivityScenario.launch(MainActivity::class.java)
+        tap("Devices")
     }
 
     @After fun tearDown() {

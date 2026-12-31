@@ -31,11 +31,13 @@ enum class ButtonShape(val id: String, val title: String, /** False if a rotated
 enum class ButtonColor(val id: String, val title: String) {
     DEFAULT("default", "Default"),
     RED("red", "Red"),
+    ORANGE("orange", "Orange"),
     YELLOW("yellow", "Yellow"),
     GREEN("green", "Green"),
     BLUE("blue", "Blue"),
     CYAN("cyan", "Cyan"),
     PURPLE("purple", "Purple"),
+    LIGHT_GREY("light-grey", "Light grey"),
     ;
 
     companion object {

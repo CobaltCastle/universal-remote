@@ -26,7 +26,8 @@ import kotlinx.serialization.json.putJsonObject
  * Samsung Smart TVs with Tizen (2016 and later): JSON over a WebSocket on port
  * 8002 (TLS, token issued after approval on the TV) or, for the first Tizen
  * models, port 8001 (the TV remembers the approval itself). Payloads are key
- * names such as `KEY_VOLUP`, or `power:on` to wake the TV.
+ * names such as `KEY_VOLUP`, or `power:on` to wake the TV. `KEY_POWER` switches a TV
+ * that is on or in standby, and wakes one that no longer answers.
  */
 class SamsungDevice(
     private val endpoint: LocalEndpoint,
@@ -41,6 +42,9 @@ class SamsungDevice(
         require(KEY.matches(payload)) { "Invalid Samsung key '$payload'" }
         return null
     }
+
+    override suspend fun handleUnreachable(payload: String): CommandResult? =
+        if (payload == "KEY_POWER") wakeTv(waker, credential, endpoint) else null
 
     override suspend fun open(): TvSession {
         val (socket, token) = connect(endpoint, credential.secret, PinnedTrust(credential.certificatePin), CONNECT_TIMEOUT_MILLIS)

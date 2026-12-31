@@ -14,7 +14,7 @@ data class GroupPart(
     val rotation: Int = 0,
 )
 
-/** Buttons that belong together and are added and moved as one. */
+/** Buttons that are added together, and moved as one if there are several. */
 enum class ButtonGroup(val title: String, val parts: List<GroupPart>) {
     DIRECTIONS(
         "Direction pad",
@@ -28,6 +28,9 @@ enum class ButtonGroup(val title: String, val parts: List<GroupPart>) {
     ),
     VOLUME("Volume", upAndDown("VOL", "Volume up", "vol-up", "Volume down", "vol-down")),
     CHANNEL("Channel", upAndDown("CH", "Channel up", "ch-up", "Channel down", "ch-down")),
+    NUMBERS("Number pad", (1..9).map { digit(it, column = (it - 1) % 3, row = (it - 1) / 3) } + digit(0, column = 1, row = 3)),
+    /** One button that turns the device on or off, whichever it is not. */
+    POWER("Power on/off", listOf(GroupPart("Power", POWER_SYMBOL, listOf("power"), ButtonShape.CIRCLE, Point(0f, 0f)))),
     ;
 
     /** The parts at their normal size, around the middle of the group. */
@@ -35,6 +38,14 @@ enum class ButtonGroup(val title: String, val parts: List<GroupPart>) {
         val size = ButtonGeometry.fit(it.shape, it.rotation, 0f, 0f)
         Bounds.around(it.offset, size.width, size.height)
     }.reduce(Bounds::union)
+}
+
+/** The label that is shown as the power symbol. */
+const val POWER_SYMBOL = "⏻"
+
+private fun digit(digit: Int, column: Int, row: Int): GroupPart {
+    val distance = ButtonGeometry.fit(ButtonShape.CIRCLE, 0, 0f, 0f).width + RemoteCanvas.GAP
+    return GroupPart("$digit", "$digit", listOf("num-$digit"), ButtonShape.CIRCLE, Point((column - 1) * distance, (row - 1.5f) * distance))
 }
 
 private fun upAndDown(caption: String, up: String, upId: String, down: String, downId: String): List<GroupPart> {

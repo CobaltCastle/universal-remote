@@ -104,8 +104,8 @@ Payload formats:
 | Protocol | Command |
 | --- | --- |
 | `samsung-tizen` | A key such as `KEY_VOLUP`; `power:on` |
-| `lg-webos` | `button:NAME`, or `ssap://...` optionally followed by a JSON object; `power:on` |
-| `sony-bravia` | A Base64 IRCC code; `power:on` |
+| `lg-webos` | `button:NAME`, or `ssap://...` optionally followed by a JSON object; `power:on`; `power:toggle` |
+| `sony-bravia` | A Base64 IRCC code; `power:on`; `power:toggle` |
 | `vizio-smartcast` | `CODESET,CODE`; `input:NAME` |
 | `android-tv` | An Android key name such as `KEYCODE_HOME`, or its number |
 | `hisense-vidaa` | A key such as `KEY_HOME`; `source:NAME` |
