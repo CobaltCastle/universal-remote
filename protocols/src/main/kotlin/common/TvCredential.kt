@@ -44,5 +44,7 @@ data class TvCredential(
 /** Payload shared by all TV protocols: wakes the TV with whatever mechanism the brand supports. */
 internal const val POWER_ON = "power:on"
 internal const val POWER_OFF = "power:off"
+/** For TVs without a power key of their own: turns the TV off if it is on, and on if it is off. */
+internal const val POWER_TOGGLE = "power:toggle"
 
 internal const val REMOTE_NAME = "Universal Remote"

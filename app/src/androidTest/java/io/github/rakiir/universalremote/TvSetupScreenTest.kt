@@ -40,6 +40,7 @@ class TvSetupScreenTest {
     @Before fun setUp() {
         removeTestDevices()
         app = ActivityScenario.launch(MainActivity::class.java)
+        tap("Devices")
     }
 
     @After fun tearDown() {
@@ -129,7 +130,7 @@ class TvSetupScreenTest {
 
     private fun tap(text: String) = waitUntil("a button \"$text\"") {
         nodes().filter { it.text?.toString() == text && !it.isEditable }.any { label ->
-            generateSequence(label) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
+            generateSequence(label) { it.freshParent() }.firstOrNull { it.isClickable && it.isEnabled }
                 ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         }
     }

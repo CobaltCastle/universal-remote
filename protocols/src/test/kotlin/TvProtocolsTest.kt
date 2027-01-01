@@ -140,6 +140,8 @@ class TvProtocolsTest {
 
     // ---- LG ---------------------------------------------------------------
 
+    private var lgState = "Active"
+
     private fun lgTv(tv: FakeTvIdentity, rejectsSignature: Boolean): FakeServer {
         lateinit var server: FakeServer
         server = FakeServer(tv.serverSocket()) { socket ->
@@ -170,6 +172,8 @@ class TvProtocolsTest {
                         ws.send("""{"id":"$id","type":"response","payload":{"returnValue":true,"socketPath":"wss://203.0.113.9:${server.port}/resources/abc/netinput.pointer.sock"}}""")
                     uri.endsWith("switchInput") && "HDMI_9" in message.toString() ->
                         ws.send("""{"id":"$id","type":"error","error":"500 no such input"}""")
+                    uri.endsWith("getPowerState") ->
+                        ws.send("""{"id":"$id","type":"response","payload":{"returnValue":true,"state":"$lgState"}}""")
                     else -> {
                         received += "$uri ${message / "payload"}"
                         ws.send("""{"id":"$id","type":"response","payload":{"returnValue":true}}""")
@@ -202,6 +206,69 @@ class TvProtocolsTest {
         val endpoint = io.github.rakiir.universalremote.core.net.LocalEndpoint(local, tv.port, useTls = true)
         val device = registry.create(DeviceConnection(Protocols.LG_WEBOS, endpoint, TvCredential("stale").encode())) {}
         assertTrue(reason(device.send("button:HOME")).contains("no longer accepts"))
+    }
+
+    // ---- Power as one button ----------------------------------------------
+
+    @Test fun lgTogglesPower() = runBlocking {
+        val tv = lgTv(FakeTvIdentity(), rejectsSignature = false)
+        val paired = TvPairing(ports = TvPorts(webOsTls = tv.port)).start(Protocols.LG_WEBOS, local).paired()
+        val device = registry.device(Protocols.LG_WEBOS, paired)
+        assertEquals(CommandResult.Success, device.send("power:toggle"))
+        assertEquals("ssap://system/turnOff {}", next())
+        // Off, but still answering.
+        lgState = "Active Standby"
+        assertEquals(CommandResult.Success, device.send("power:toggle"))
+        assertEquals(1, woken.size)
+        // Off and gone from the network.
+        tv.close()
+        Thread.sleep(200)
+        assertEquals(CommandResult.Success, device.send("power:toggle"))
+        assertEquals(2, woken.size)
+        assertEquals("only power is of use then", "Could not reach the device", reason(device.send("button:HOME")))
+        assertEquals(2, woken.size)
+    }
+
+    @Test fun samsungPowerWakesATvThatDoesNotAnswer() = runBlocking {
+        val tv = samsungRemote(FakeTvIdentity())
+        val info = samsungInfo("QN55Q80AAFXZA", tokenAuth = true)
+        val paired = TvPairing(ports = TvPorts(samsungTls = tv.port, samsungPlain = info.address.port)).start(Protocols.SAMSUNG_TIZEN, local).paired()
+        next()
+        val device = registry.device(Protocols.SAMSUNG_TIZEN, paired)
+        assertEquals(CommandResult.Success, device.send("KEY_POWER"))
+        next()
+        assertEquals("KEY_POWER", (parseObject(next()) / "params" / "DataOfCmd").text)
+        assertTrue(woken.isEmpty())
+        tv.close()
+        Thread.sleep(200)
+        assertEquals(CommandResult.Success, device.send("KEY_POWER"))
+        assertEquals(1, woken.size)
+        // Something else at the TV's address is not a TV that is off.
+        samsungRemote(FakeTvIdentity(), tv.port)
+        assertTrue(reason(device.send("KEY_POWER")).contains("not the TV you paired with"))
+        assertEquals(1, woken.size)
+    }
+
+    @Test fun sonyAndRokuSwitchToTheOtherState() = runBlocking {
+        var on = true
+        val sony = http { _, body ->
+            if ("getPowerStatus" in body) 200 to """{"result":[{"status":"${if (on) "active" else "standby"}"}],"id":1}"""
+            else 200 to """{"result":[],"id":1}""".also { received += body }
+        }
+        val roku = http { exchange, _ ->
+            if (exchange.requestMethod == "GET") 200 to "<device-info><power-mode>${if (on) "PowerOn" else "DisplayOff"}</power-mode></device-info>"
+            else 200 to "".also { received += exchange.requestURI.path }
+        }
+        fun device(protocol: String, port: Int) = registry.create(
+            DeviceConnection(protocol, io.github.rakiir.universalremote.core.net.LocalEndpoint(local, port), TvCredential("1234").encode()),
+        ) {}
+        for (state in listOf(true, false)) {
+            on = state
+            assertEquals(CommandResult.Success, device(Protocols.SONY_BRAVIA, sony.address.port).send("power:toggle"))
+            assertTrue(""""status":${!state}""" in next())
+            assertEquals(CommandResult.Success, device(Protocols.ROKU_ECP, roku.address.port).send("power:toggle"))
+            assertEquals(if (state) "/keypress/PowerOff" else "/keypress/PowerOn", next())
+        }
     }
 
     // ---- Sony -------------------------------------------------------------

@@ -101,6 +101,26 @@ class RemoteLayoutTest {
         assertEquals(Point(0f, 0f), RemoteCanvas.moveOffOthers(listOf(up), listOf(down)))
     }
 
+    @Test fun aRowIsSpacedEvenlyAndKeepsItsOrder() {
+        val boxes = listOf(Bounds(200f, 90f, 300f, 130f), Bounds(0f, 100f, 60f, 160f), Bounds(210f, 10f, 260f, 50f))
+        val row = RemoteCanvas.spaceEvenly(boxes)!!.zip(boxes) { move, box -> box.moved(move) }
+        assertEquals(1, row.map { Math.round(it.center.y * 100) }.toSet().size)
+        val sorted = row.sortedBy { it.left }
+        assertEquals(listOf(row[1], row[2], row[0]), sorted)
+        val gaps = sorted.zipWithNext { a, b -> b.left - a.right } + sorted.first().left + (RemoteCanvas.WIDTH - sorted.last().right)
+        gaps.forEach { assertEquals(gaps.first(), it, 0.01f) }
+        assertNull(RemoteCanvas.spaceEvenly(List(4) { Bounds(0f, 0f, 100f, 40f) }))
+    }
+
+    @Test fun centeringOnlyMovesSideways() {
+        val box = Bounds(10f, 50f, 70f, 90f)
+        assertEquals(Point(180f, 70f), box.moved(RemoteCanvas.center(box)).center)
+        val covering = listOf(Point(150f, 40f), Point(210f, 40f), Point(210f, 100f), Point(150f, 100f))
+        val move = RemoteCanvas.moveOffOthers(listOf(covering), listOf(covering), onlyVertically = true)
+        assertEquals(0f, move.x, 0f)
+        assertTrue(move.y != 0f)
+    }
+
     @Test fun newButtonsNeverCoverOthers() {
         val taken = mutableListOf<Bounds>()
         repeat(30) {

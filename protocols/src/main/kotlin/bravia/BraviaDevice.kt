@@ -10,6 +10,7 @@ import io.github.rakiir.universalremote.models.DeviceCapabilities
 import io.github.rakiir.universalremote.protocols.common.NotPairedException
 import io.github.rakiir.universalremote.protocols.common.POWER_OFF
 import io.github.rakiir.universalremote.protocols.common.POWER_ON
+import io.github.rakiir.universalremote.protocols.common.POWER_TOGGLE
 import io.github.rakiir.universalremote.protocols.common.TvCredential
 import io.github.rakiir.universalremote.protocols.common.TvRefusedException
 import io.github.rakiir.universalremote.protocols.common.connecting
@@ -29,7 +30,7 @@ import kotlinx.serialization.json.putJsonArray
  * Sony BRAVIA TVs, using Sony's documented local IP control: IRCC-IP for remote
  * buttons and the REST API for power, authenticated with the pre-shared key the
  * owner sets on the TV. Payloads are IRCC codes (Base64) from Sony's
- * documentation, `power:on` or `power:off`.
+ * documentation, `power:on`, `power:off` or `power:toggle`.
  */
 class BraviaDevice(
     private val endpoint: LocalEndpoint,
@@ -41,6 +42,7 @@ class BraviaDevice(
         val key = key()
         when (payload) {
             POWER_ON, POWER_OFF -> setPower(key, payload == POWER_ON)
+            POWER_TOGGLE -> setPower(key, on = (call(http, endpoint, key, "system", "getPowerStatus") / "status").text != "active")
             else -> {
                 require(IRCC.matches(payload)) { "Invalid Sony IRCC code" }
                 sendIrcc(key, payload)
@@ -56,7 +58,7 @@ class BraviaDevice(
     override suspend fun getCapabilities(): DeviceCapabilities {
         val codes = runCatching { results(http, endpoint, key(), "system", "getRemoteControllerInfo") }.getOrDefault(emptyList())
             .flatMap { it.items }.mapNotNull { (it / "value").text }.filter(IRCC::matches).toSet()
-        return if (codes.isEmpty()) DeviceCapabilities.UNKNOWN else DeviceCapabilities(emptySet(), codes + POWER_ON + POWER_OFF)
+        return if (codes.isEmpty()) DeviceCapabilities.UNKNOWN else DeviceCapabilities(emptySet(), codes + POWER_ON + POWER_OFF + POWER_TOGGLE)
     }
 
     private fun key() = credential.secret ?: throw NotPairedException()

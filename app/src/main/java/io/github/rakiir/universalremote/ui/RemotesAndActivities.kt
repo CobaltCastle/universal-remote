@@ -44,7 +44,9 @@ fun RemotesScreen(vm: AppViewModel, nav: Navigator, modifier: Modifier) {
     var create by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         Button(onClick = { create = true }, modifier = Modifier.padding(12.dp)) { Text("+ New custom remote") }
-        if (remotes.isEmpty()) Text("Build a remote with buttons from any of your devices.", Modifier.padding(16.dp))
+        if (remotes.isEmpty()) {
+            Text("Build a remote with buttons from any of your devices. Add your TV under Devices first.", Modifier.padding(16.dp))
+        }
         LazyColumn {
             items(remotes, key = { it.id }) { r ->
                 ListItem(
